@@ -50,10 +50,14 @@ export async function postAchievements({
       );
     }
   } catch (error) {
-    console.error(
-      "Unable to save achievements progress /postAchievement",
-      error
-    );
+    // The axios error holds the request headers, and so the GitHub token.
+    if (axios.isAxiosError(error)) {
+      console.error(
+        `Unable to save achievements progress /postAchievement: ${error.response?.status} ${error.message}`
+      );
+    } else {
+      console.error("Unable to save achievements progress /postAchievement", error);
+    }
   }
 }
 

@@ -6,7 +6,7 @@ import SignInScreen from "./signin";
 import MapScreen from "./map";
 import AuthenticationContext from "@contexts/authentication";
 import UsabilityContext from "@contexts/usability";
-import { GITHUB_TOKEN_KEY, removeLegacyToken } from "@services/github-auth";
+import { GITHUB_TOKEN_KEY } from "@services/github-auth";
 
 export default function Redirect() {
   const { isUserAuthenticated } = useContext(AuthenticationContext);
@@ -16,7 +16,6 @@ export default function Redirect() {
 
   async function getUserToken() {
     try {
-      await removeLegacyToken();
       const response = await SecureStore.getItemAsync(GITHUB_TOKEN_KEY);
       setHasToken(!!response);
     } catch (error) {

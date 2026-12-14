@@ -186,9 +186,14 @@ export default function ProfileScreen() {
       <Pressable
         style={styles.logOutButtonContainer}
         onPress={async () => {
-          await SecureStore.deleteItemAsync(GITHUB_TOKEN_KEY);
-          setIsUserAuthenticated(false);
-          router.replace("signin");
+          try {
+            await SecureStore.deleteItemAsync(GITHUB_TOKEN_KEY);
+          } catch (error) {
+            console.error("Unable to delete the GitHub token", error);
+          } finally {
+            setIsUserAuthenticated(false);
+            router.replace("signin");
+          }
         }}
       >
         <Icon name="power" size={24} color="#C76E16" />

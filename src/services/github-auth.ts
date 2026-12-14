@@ -23,5 +23,9 @@ export async function saveGithubToken(
   const githubToken = data?.provider?.access_token;
   if (githubToken) {
     await SecureStore.setItemAsync(GITHUB_TOKEN_KEY, githubToken);
+  } else {
+    // A sign-in without a GitHub token must not leave the previous session on
+    // the device.
+    await SecureStore.deleteItemAsync(GITHUB_TOKEN_KEY);
   }
 }
