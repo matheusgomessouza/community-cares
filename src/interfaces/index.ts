@@ -35,8 +35,8 @@ export interface ErrorGithubResponseProps {
 
 export interface SuccessGithubResponseProps {
   access_token: string;
-  scope: string;
-  token_type: string;
+  refresh_token: string;
+  provider: { access_token: string };
 }
 
 export interface UserDataProps {

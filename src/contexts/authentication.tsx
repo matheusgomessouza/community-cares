@@ -1,7 +1,12 @@
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import * as interfaces from "../interfaces";
 import * as SecureStore from "expo-secure-store";
 import * as Services from "@services/index";
+import {
+  GITHUB_TOKEN_KEY,
+  removeLegacyToken,
+  saveGithubToken,
+} from "@services/github-auth";
 
 const AuthenticationContext =
   createContext<interfaces.AuthenticationContextProps>(
@@ -19,19 +24,22 @@ export function AuthenticationProvider({
   >({} as interfaces.UserDataProps | undefined);
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
 
+  // The provider wraps every route, so a launch by deep link that skips the
+  // index screen also removes the old token.
+  useEffect(() => {
+    removeLegacyToken().catch((error) =>
+      console.error("Unable to remove the old GitHub token", error)
+    );
+  }, []);
+
   async function codeExchange(code: string, codeVerifier: string): Promise<void> {
     try {
       setIsAuthenticating(true);
       const response =
         await Services.CommunityCaresService.postAuthenticateUser(code, codeVerifier);
-      if (response?.data.access_token) {
-        await SecureStore.setItemAsync(
-          "github-token",
-          response.data.access_token
-        );
-      }
+      await saveGithubToken(response?.data);
 
-      const savedToken = await SecureStore.getItemAsync("github-token");
+      const savedToken = await SecureStore.getItemAsync(GITHUB_TOKEN_KEY);
       if (savedToken) setIsUserAuthenticated(true);
     } catch (error) {
       setIsAuthenticating(false);

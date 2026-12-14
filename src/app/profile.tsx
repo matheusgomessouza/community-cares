@@ -1,13 +1,13 @@
 import { useContext } from "react";
 import { router } from "expo-router";
 import { Image } from "expo-image";
-import * as SecureStore from "expo-secure-store";
-import { StyleSheet, View, Text, Pressable, ScrollView } from "react-native";
+import { Alert, StyleSheet, View, Text, Pressable, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Icon from "@expo/vector-icons/MaterialCommunityIcons";
 
 import AuthenticationContext from "@contexts/authentication";
 import UsabilityContext from "@contexts/usability";
+import { deleteGithubToken } from "@services/github-auth";
 
 const ACHIEVEMENTS: Array<{
   id: number;
@@ -185,9 +185,17 @@ export default function ProfileScreen() {
       <Pressable
         style={styles.logOutButtonContainer}
         onPress={async () => {
-          await SecureStore.deleteItemAsync("github-token");
-          setIsUserAuthenticated(false);
-          router.replace("signin");
+          if (await deleteGithubToken()) {
+            setIsUserAuthenticated(false);
+            router.replace("signin");
+            return;
+          }
+          Alert.alert(
+            foreignUser ? "Log out failed" : "Não foi possível sair",
+            foreignUser
+              ? "Your session is still active. Try again."
+              : "Sua sessão continua ativa. Tente de novo."
+          );
         }}
       >
         <Icon name="power" size={24} color="#C76E16" />

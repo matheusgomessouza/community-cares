@@ -6,6 +6,7 @@ import SignInScreen from "./signin";
 import MapScreen from "./map";
 import AuthenticationContext from "@contexts/authentication";
 import UsabilityContext from "@contexts/usability";
+import { GITHUB_TOKEN_KEY } from "@services/github-auth";
 
 export default function Redirect() {
   const { isUserAuthenticated } = useContext(AuthenticationContext);
@@ -15,7 +16,7 @@ export default function Redirect() {
 
   async function getUserToken() {
     try {
-      const response = await SecureStore.getItemAsync("github-token");
+      const response = await SecureStore.getItemAsync(GITHUB_TOKEN_KEY);
       setHasToken(!!response);
     } catch (error) {
       console.error("Error retrieving token:", error);
