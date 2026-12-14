@@ -29,3 +29,23 @@ export async function saveGithubToken(
     await SecureStore.deleteItemAsync(GITHUB_TOKEN_KEY);
   }
 }
+
+// The launch screen signs the user in when the token exists, so the logout
+// must not finish while the token is still on the device.
+export async function deleteGithubToken(attempts = 2): Promise<boolean> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      await SecureStore.deleteItemAsync(GITHUB_TOKEN_KEY);
+    } catch (error) {
+      console.error("Unable to delete the GitHub token", error);
+    }
+    try {
+      if ((await SecureStore.getItemAsync(GITHUB_TOKEN_KEY)) === null) {
+        return true;
+      }
+    } catch (error) {
+      console.error("Unable to read the GitHub token", error);
+    }
+  }
+  return false;
+}
