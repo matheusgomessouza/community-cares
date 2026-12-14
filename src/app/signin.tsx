@@ -24,6 +24,7 @@ import ErrorIcon from "@expo/vector-icons/MaterialIcons";
 
 import BackgroundImage from "../../assets/background-login-fix.svg";
 import AuthenticationContext from "@contexts/authentication";
+import { GITHUB_SCOPES } from "@services/github-auth";
 import { env } from "env";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -45,7 +46,7 @@ export default function SignInScreen() {
   const [request, response, signInWithGithub] = useAuthRequest(
     {
       clientId: env.EXPO_PUBLIC_CLIENT_ID ? env.EXPO_PUBLIC_CLIENT_ID : "",
-      scopes: ["user"],
+      scopes: GITHUB_SCOPES,
       redirectUri: makeRedirectUri({
         scheme: "community-cares",
         // @ts-expect-error: useProxy is not typed in makeRedirectUri options but required for Expo Go

@@ -1,6 +1,7 @@
 import axios from "axios";
 import * as interfaces from "../interfaces";
 import * as SecureStore from "expo-secure-store";
+import { GITHUB_TOKEN_KEY } from "./github-auth";
 
 const githubApiInstance = axios.create({
   baseURL: "https://api.github.com",
@@ -14,7 +15,7 @@ export async function getUserData(): Promise<
   interfaces.UserDataProps | undefined
 > {
   try {
-    const deviceToken = await SecureStore.getItemAsync("github-token");
+    const deviceToken = await SecureStore.getItemAsync(GITHUB_TOKEN_KEY);
 
     if (!deviceToken) {
       return undefined;

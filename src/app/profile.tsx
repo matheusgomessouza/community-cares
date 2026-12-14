@@ -8,6 +8,7 @@ import Icon from "@expo/vector-icons/MaterialCommunityIcons";
 
 import AuthenticationContext from "@contexts/authentication";
 import UsabilityContext from "@contexts/usability";
+import { GITHUB_TOKEN_KEY } from "@services/github-auth";
 
 const ACHIEVEMENTS: Array<{
   id: number;
@@ -185,7 +186,7 @@ export default function ProfileScreen() {
       <Pressable
         style={styles.logOutButtonContainer}
         onPress={async () => {
-          await SecureStore.deleteItemAsync("github-token");
+          await SecureStore.deleteItemAsync(GITHUB_TOKEN_KEY);
           setIsUserAuthenticated(false);
           router.replace("signin");
         }}

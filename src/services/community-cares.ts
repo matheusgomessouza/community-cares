@@ -1,5 +1,6 @@
 import axios from "axios";
 import * as SecureStore from "expo-secure-store";
+import { GITHUB_TOKEN_KEY } from "./github-auth";
 import * as interfaces from "@interfaces/index";
 import { env } from "../env";
 
@@ -31,7 +32,7 @@ export async function postAchievements({
   achievements,
 }: interfaces.UserAchievementServiceProps) {
   try {
-    const gitHubToken = await SecureStore.getItemAsync("github-token");
+    const gitHubToken = await SecureStore.getItemAsync(GITHUB_TOKEN_KEY);
 
     if (gitHubToken) {
       await communityCaresServerInstance.post(

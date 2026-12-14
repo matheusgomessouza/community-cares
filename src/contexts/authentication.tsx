@@ -2,6 +2,7 @@ import { createContext, useState } from "react";
 import * as interfaces from "../interfaces";
 import * as SecureStore from "expo-secure-store";
 import * as Services from "@services/index";
+import { GITHUB_TOKEN_KEY, saveGithubToken } from "@services/github-auth";
 
 const AuthenticationContext =
   createContext<interfaces.AuthenticationContextProps>(
@@ -24,14 +25,9 @@ export function AuthenticationProvider({
       setIsAuthenticating(true);
       const response =
         await Services.CommunityCaresService.postAuthenticateUser(code, codeVerifier);
-      if (response?.data.access_token) {
-        await SecureStore.setItemAsync(
-          "github-token",
-          response.data.access_token
-        );
-      }
+      await saveGithubToken(response?.data);
 
-      const savedToken = await SecureStore.getItemAsync("github-token");
+      const savedToken = await SecureStore.getItemAsync(GITHUB_TOKEN_KEY);
       if (savedToken) setIsUserAuthenticated(true);
     } catch (error) {
       setIsAuthenticating(false);
