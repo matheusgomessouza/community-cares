@@ -1,55 +1,37 @@
 import { router } from "expo-router";
-import { Text, StyleSheet, View, ScrollView } from "react-native";
-import {SafeAreaView } from "react-native-safe-area-context";
-import Icon from "@expo/vector-icons/MaterialCommunityIcons";
+import { ScrollView, StyleSheet, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { BadgeCheck, Globe, HandHeart, Heart, Map, type LucideIcon } from "lucide-react-native";
 
 import { FrequentlyAskedQuestionCardComponent } from "@components/FrequentlyAskedQuestionCardComponent";
+import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { useI18n, type MessageKey } from "@i18n/index";
+import { color, font, fontSize, space } from "@theme/tokens";
+
+const QUESTIONS: Array<{ id: string; Icon: LucideIcon }> = [
+  { id: "find", Icon: Map },
+  { id: "suggest", Icon: HandHeart },
+  { id: "free", Icon: BadgeCheck },
+  { id: "global", Icon: Globe },
+  { id: "why", Icon: Heart },
+];
 
 export default function FrequentlyAskedQuestionsScreen() {
-  return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.headerContainer}>
-        <Icon
-          style={styles.backButton}
-          name="chevron-left"
-          size={24}
-          color="#C76E16"
-          onPress={() => {
-            router.navigate("profile");
-          }}
-        />
+  const { t } = useI18n();
 
-        <View style={styles.headerText}>
-          <Text style={styles.brandName}>Community Cares</Text>
-          <Text style={styles.subtitle}>Frequently Asked Questions</Text>
-        </View>
-      </View>
-      <ScrollView style={styles.questionScroll} scrollEnabled showsVerticalScrollIndicator={false}>
-        <FrequentlyAskedQuestionCardComponent
-          iconName="help"
-          questionLabel="How do I find food locations?"
-          questionAnswer="Use the map or list view to discover nearby free food giveaways."
-        />
-        <FrequentlyAskedQuestionCardComponent
-          iconName="heart"
-          questionLabel="Can I contribute food?"
-          questionAnswer="Yes! Use the 'Give' feature to share details about your giveaway."
-        />
-        <FrequentlyAskedQuestionCardComponent
-          iconName="cog"
-          questionLabel="Is this app free?"
-          questionAnswer="Absolutely. Community Cares is completely free for everyone."
-        />
-        <FrequentlyAskedQuestionCardComponent
-          iconName="web"
-          questionLabel="What is the global statistic?"
-          questionAnswer="According to the UN, an estimated 150 million people are homeless worldwide. (Source: ONU)"
-        />
-        <FrequentlyAskedQuestionCardComponent
-          iconName="poll"
-          questionLabel="Why is this important?"
-          questionAnswer="Helping these individuals provides basic human needs and dignity."
-        />
+  return (
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <ScreenHeader title={t("faq.title")} onBack={() => router.navigate("profile")} />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.intro}>{t("faq.intro")}</Text>
+        {QUESTIONS.map(({ id, Icon }) => (
+          <FrequentlyAskedQuestionCardComponent
+            key={id}
+            Icon={Icon}
+            question={t(`faq.${id}.question` as MessageKey)}
+            answer={t(`faq.${id}.answer` as MessageKey)}
+          />
+        ))}
       </ScrollView>
     </SafeAreaView>
   );
@@ -58,38 +40,17 @@ export default function FrequentlyAskedQuestionsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFF8F0",
-    alignItems: "center",
-    justifyContent: "flex-start",
-    paddingHorizontal: 32,
-    paddingVertical: 32,
+    backgroundColor: color.surface.canvas,
   },
-  headerContainer: {
-    flexDirection: "row",
-    width: "100%",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 20,
+  content: {
+    gap: space[3],
+    paddingTop: space[2],
+    paddingHorizontal: space[5],
+    paddingBottom: space[8],
   },
-  backButton: {
-    position: "absolute",
-    left: 0,
-    zIndex: 1,
+  intro: {
+    fontFamily: font.regular,
+    fontSize: fontSize.small,
+    color: color.text.secondary,
   },
-  headerText: {
-    flex: 1,
-    alignItems: "center",
-  },
-  brandName: {
-    fontFamily: "Shrikhand_400Regular",
-    color: "#C76E16",
-    fontSize: 24,
-  },
-  subtitle: {
-    fontFamily: "Montserrat_300Light_Italic",
-    fontSize: 14,
-    color: "#9F9B9B",
-    marginTop: 4,
-  },
-  questionScroll: { marginTop: 20, width: "100%" },
 });

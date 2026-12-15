@@ -1,58 +1,63 @@
-import { StyleSheet, View, Text } from "react-native";
-import Icon from "@expo/vector-icons/MaterialCommunityIcons";
-import * as interfaces from "@interfaces/index";
-import { ComponentProps } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import type { LucideIcon } from "lucide-react-native";
+
+import { color, font, fontSize, radius, space } from "@theme/tokens";
+
+interface FrequentlyAskedQuestionCardProps {
+  question: string;
+  answer: string;
+  Icon: LucideIcon;
+}
 
 export function FrequentlyAskedQuestionCardComponent({
-  questionLabel,
-  questionAnswer,
-  iconName = "help",
-}: interfaces.FrequentlyAskedQuestionProps) {
+  question,
+  answer,
+  Icon,
+}: FrequentlyAskedQuestionCardProps) {
   return (
-    <View style={styles.answerContainer}>
-      <View style={styles.icon}>
-        <Icon name={iconName as ComponentProps<typeof Icon>['name']} size={32} color="#C76E16" />
+    <View style={styles.card} accessible accessibilityLabel={`${question} ${answer}`}>
+      <View style={styles.iconCircle}>
+        <Icon size={20} color={color.action.default} />
       </View>
-      <View style={styles.textContainer}>
-        <Text style={styles.answerLabel}>{questionLabel}</Text>
-        <Text style={styles.answerText}>{questionAnswer}</Text>
+      <View style={styles.text}>
+        <Text style={styles.question}>{question}</Text>
+        <Text style={styles.answer}>{answer}</Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  icon: {
-    backgroundColor: "#FFF",
-    borderRadius: 30,
-    width: 60,
-    height: 60,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  answerContainer: {
-    backgroundColor: "#EBCFB2",
-    width: "100%",
-    borderRadius: 20,
+  card: {
     flexDirection: "row",
+    gap: 14,
+    padding: space[4],
+    backgroundColor: color.surface.raised,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.default,
+  },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    backgroundColor: color.surface.brandTint,
+    justifyContent: "center",
     alignItems: "center",
-    gap: 16,
-    padding: 20,
-    marginBottom: 20,
   },
-  textContainer: {
+  text: {
     flex: 1,
+    gap: space[1],
   },
-  answerLabel: {
-    color: "#C76E16",
-    fontSize: 14,
-    fontFamily: "Montserrat_700Bold",
-    marginBottom: 4,
+  question: {
+    fontFamily: font.bold,
+    fontSize: fontSize.body,
+    color: color.text.primary,
   },
-  answerText: {
-    fontSize: 12,
-    fontFamily: "Montserrat_400Regular",
-    color: "#333",
-    lineHeight: 18,
+  answer: {
+    fontFamily: font.regular,
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.text.secondary,
   },
 });

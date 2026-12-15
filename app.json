@@ -48,7 +48,8 @@
           "locationPermission": "Allow $(PRODUCT_NAME) to use your location"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-localization"
     ],
     "githubUrl": "https://github.com/matheusgomessouza/community-cares",
     "extra": {

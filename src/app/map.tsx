@@ -1,361 +1,509 @@
-import React, {
-  useContext,
-  useEffect,
-  useState,
-  useRef,
-  ComponentRef,
-} from "react";
-import { Image } from "expo-image";
+import { useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router } from "expo-router";
+import { useImage } from "expo-image";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps } from "expo-maps";
-import { GoogleMapsMarker as GoogleMapsViewProps } from "expo-maps/build/google/GoogleMaps.types";
-import { Platform, StyleSheet, Pressable, Text, View } from "react-native";
-import MaterialCommunityIcon from "@expo/vector-icons/MaterialCommunityIcons";
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useReducedMotion } from "react-native-reanimated";
+import { LocateFixed, MapPin as MapPinIcon, MapPinOff, Phone, SlidersHorizontal } from "lucide-react-native";
 
-import { FilterComponent } from "@components/FilterComponent";
 import UsabilityContext from "@contexts/usability";
-import * as interfaces from "@interfaces/index";
 import AuthenticationContext from "@contexts/authentication";
+import * as interfaces from "@interfaces/index";
 import * as Services from "@services/index";
+import { Avatar } from "@components/ui/Avatar";
+import { BottomSheet } from "@components/ui/BottomSheet";
+import { Button } from "@components/ui/Button";
+import { CheckboxRow } from "@components/ui/CheckboxRow";
+import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
+import { TypeBadge } from "@components/ui/TypeBadge";
+import {
+  LOCATION_TYPES,
+  LOCATION_TYPE_ICON,
+  isLocationType,
+  locationTypeLabelKey,
+  type LocationType,
+} from "@constants/locationTypes";
+import { useI18n } from "@i18n/index";
+import { color, font, fontSize, motion, radius, shadow, space } from "@theme/tokens";
+
+import communityKitchenPin from "../../assets/pins/community-kitchen.png";
+import communityKitchenPinSelected from "../../assets/pins/community-kitchen-selected.png";
+import hospitalPin from "../../assets/pins/hospital.png";
+import hospitalPinSelected from "../../assets/pins/hospital-selected.png";
+import shelterPin from "../../assets/pins/shelter.png";
+import shelterPinSelected from "../../assets/pins/shelter-selected.png";
+import solidarityKitchenPin from "../../assets/pins/solidarity-kitchen.png";
+import solidarityKitchenPinSelected from "../../assets/pins/solidarity-kitchen-selected.png";
+
+// Blumenau city center: the area the app serves, shown until the first GPS fix.
+const INITIAL_CAMERA = {
+  zoom: 12,
+  coordinates: { latitude: -26.9194, longitude: -49.0661 },
+};
+const FOCUS_ZOOM = 15;
+
+// SF Symbols for the native iOS markers, which cannot draw a custom image.
+const APPLE_SYMBOL: Record<LocationType, string> = {
+  "community-kitchen": "fork.knife",
+  "solidarity-kitchen": "heart.fill",
+  shelter: "house.fill",
+  hospital: "cross.fill",
+};
+
+type PermissionState = "unknown" | "granted" | "denied";
+
+function usePinImages() {
+  const images = {
+    "community-kitchen": useImage(communityKitchenPin),
+    "solidarity-kitchen": useImage(solidarityKitchenPin),
+    shelter: useImage(shelterPin),
+    hospital: useImage(hospitalPin),
+  };
+  const selectedImages = {
+    "community-kitchen": useImage(communityKitchenPinSelected),
+    "solidarity-kitchen": useImage(solidarityKitchenPinSelected),
+    shelter: useImage(shelterPinSelected),
+    hospital: useImage(hospitalPinSelected),
+  };
+  return { images, selectedImages };
+}
 
 export default function MapScreen() {
-  const { showFilter, setShowFilter, selectedFilters } =
+  const { showFilter, setShowFilter, selectedFilters, setSelectedFilters } =
     useContext(UsabilityContext);
   const { profileData, setProfileInfo } = useContext(AuthenticationContext);
-  const [errorMsg, setErrorMsg] = useState<null | string>(null);
-  const [location, setLocation] = useState<null | Location.LocationObject>(
-    null
-  );
-  const [locations, setLocations] = useState<GoogleMapsViewProps[]>([]);
-  const [cameraPosition, setCameraPosition] = useState<{
-    zoom: number;
-    coordinates: { latitude: number; longitude: number };
-  }>({
-    zoom: 12,
-    coordinates: { latitude: 37.78825, longitude: -122.4324 },
-  });
-  const mapRef = useRef<ComponentRef<typeof GoogleMaps.View>>(null);
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const { images, selectedImages } = usePinImages();
 
-  async function requestLocationPermission() {
+  const [permission, setPermission] = useState<PermissionState>("unknown");
+  const [userLocation, setUserLocation] = useState<Location.LocationObject | null>(null);
+  const [locations, setLocations] = useState<interfaces.LocationsProps[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draftFilters, setDraftFilters] = useState<string[]>(selectedFilters);
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const googleMapRef = useRef<ComponentRef<typeof GoogleMaps.View>>(null);
+  const appleMapRef = useRef<ComponentRef<typeof AppleMaps.View>>(null);
+  const hasCenteredOnUser = useRef(false);
+  const watcher = useRef<Location.LocationSubscription | null>(null);
+
+  function moveCamera(latitude: number, longitude: number, zoom = FOCUS_ZOOM) {
+    const camera = { coordinates: { latitude, longitude }, zoom };
+    if (Platform.OS === "android") {
+      googleMapRef.current?.setCameraPosition({
+        ...camera,
+        duration: reduceMotion ? 0 : motion.slow,
+      });
+    } else {
+      appleMapRef.current?.setCameraPosition(camera);
+    }
+  }
+
+  async function startWatchingLocation() {
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-
+      const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        setErrorMsg("Permission to access location was denied");
-        return;
+        setPermission("denied");
+        return canAskAgain;
       }
-
-      await Location.watchPositionAsync(
+      setPermission("granted");
+      watcher.current?.remove();
+      watcher.current = await Location.watchPositionAsync(
         {
-          accuracy: Location.LocationAccuracy.Highest,
-          timeInterval: 1000,
-          distanceInterval: 1,
+          accuracy: Location.LocationAccuracy.High,
+          timeInterval: 5000,
+          distanceInterval: 10,
         },
-        (location) => {
-          setLocation(location);
-          if (
-            !cameraPosition.coordinates.latitude ||
-            cameraPosition.coordinates.latitude === 37.78825
-          ) {
-            setCameraPosition({
-              zoom: 12,
-              coordinates: {
-                latitude: location.coords.latitude,
-                longitude: location.coords.longitude,
-              },
-            });
+        (position) => {
+          setUserLocation(position);
+          if (!hasCenteredOnUser.current) {
+            hasCenteredOnUser.current = true;
+            moveCamera(position.coords.latitude, position.coords.longitude, 13);
           }
         }
       );
     } catch (error) {
-      console.error("Error requesting location permission:", error);
-      setErrorMsg("Not authorized to use location services.");
+      console.error("Unable to start location updates", error);
+      setPermission("denied");
     }
+    return true;
+  }
+
+  async function allowLocation() {
+    const canAskAgain = await startWatchingLocation();
+    if (!canAskAgain) Linking.openSettings();
   }
 
   async function getAllLocations() {
     try {
       const response = await Services.CommunityCaresService.getLocations();
-      let filteredLocations = response?.data.payload;
-
-      if (selectedFilters.length > 0) {
-        filteredLocations = filteredLocations.filter(
-          (loc: interfaces.LocationsProps) => selectedFilters.includes(loc.type)
-        );
-      }
-
-      const locationsMarkers: GoogleMapsViewProps[] = filteredLocations.map(
-        (loc: interfaces.LocationsProps) => ({
-          id: String(loc.id),
-          title: loc.name,
-          snippet: loc.address,
-          coordinates: {
-            latitude: parseFloat(loc.coords.latitude),
-            longitude: parseFloat(loc.coords.longitude),
-          },
-        })
-      );
-      setLocations(locationsMarkers);
+      setLocations(response?.data.payload ?? []);
     } catch (error) {
       console.error("Unable to retrieve Locations /getAllLocations", error);
     }
   }
 
   async function getGitHubUserData() {
-    await Services.GitHubService.getUserData()
-      .then((res: interfaces.UserDataProps | undefined) => {
-        if (res) {
-          setProfileInfo({
-            name: res.name,
-            avatar_url: res.avatar_url,
-            bio: res.bio,
-            login: res.login,
-            location: res.location,
-          });
-        }
-      })
-      .catch((err: unknown) => {
-        console.error("Failed to retrieve profile data", err);
-      });
+    try {
+      const res = await Services.GitHubService.getUserData();
+      if (res) {
+        setProfileInfo({
+          name: res.name,
+          avatar_url: res.avatar_url,
+          bio: res.bio,
+          login: res.login,
+          location: res.location,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to retrieve profile data", err);
+    }
   }
 
   useEffect(() => {
     getAllLocations();
     getGitHubUserData();
-    requestLocationPermission();
+    startWatchingLocation();
+    return () => watcher.current?.remove();
   }, []);
 
   useEffect(() => {
-    getAllLocations();
-  }, [selectedFilters]);
+    if (showFilter) setDraftFilters(selectedFilters);
+  }, [showFilter]);
 
-  if (Platform.OS === "ios") {
-    return <AppleMaps.View style={{ flex: 1 }} />;
-  } else if (Platform.OS === "android") {
-    if (typeof errorMsg === "string") {
-      <View style={styles.errorMessageWrapper}>
-        <Text style={styles.errorMessageText}>{errorMsg}</Text>
-      </View>;
+  const visibleLocations = useMemo(
+    () =>
+      locations.filter(
+        (loc) =>
+          isLocationType(loc.type) &&
+          (selectedFilters.length === 0 || selectedFilters.includes(loc.type))
+      ),
+    [locations, selectedFilters]
+  );
+
+  const selected = visibleLocations.find((loc) => String(loc.id) === selectedId);
+
+  const googleMarkers = visibleLocations.map((loc) => ({
+    id: String(loc.id),
+    title: loc.name,
+    coordinates: {
+      latitude: parseFloat(loc.coords.latitude),
+      longitude: parseFloat(loc.coords.longitude),
+    },
+    icon:
+      (String(loc.id) === selectedId
+        ? selectedImages[loc.type as LocationType]
+        : images[loc.type as LocationType]) ?? undefined,
+  }));
+
+  const appleMarkers = visibleLocations.map((loc) => ({
+    id: String(loc.id),
+    title: loc.name,
+    coordinates: {
+      latitude: parseFloat(loc.coords.latitude),
+      longitude: parseFloat(loc.coords.longitude),
+    },
+    systemImage: APPLE_SYMBOL[loc.type as LocationType],
+    tintColor: String(loc.id) === selectedId ? color.action.pressed : color.action.default,
+  }));
+
+  function onMarkerClick(marker: { id?: string }) {
+    if (marker.id) setSelectedId(marker.id);
+  }
+
+  function recenter() {
+    if (userLocation) {
+      moveCamera(userLocation.coords.latitude, userLocation.coords.longitude);
+    } else {
+      allowLocation();
     }
+  }
 
+  function toggleDraft(type: LocationType) {
+    setDraftFilters((current) =>
+      current.includes(type) ? current.filter((item) => item !== type) : [...current, type]
+    );
+  }
+
+  function applyFilters() {
+    setSelectedFilters(draftFilters);
+    setSelectedId(null);
+    setShowFilter(false);
+  }
+
+  if (Platform.OS !== "android" && Platform.OS !== "ios") {
     return (
-      <>
-        {showFilter && <FilterComponent />}
-        <Pressable
-          style={styles.locationCenterButton}
-          onPress={() => {
-            if (location) {
-              setCameraPosition({
-                zoom: 12.0001,
-                coordinates: {
-                  latitude: location.coords.latitude,
-                  longitude: location.coords.longitude,
-                },
-              });
-              setTimeout(() => {
-                setCameraPosition({
-                  zoom: 12,
-                  coordinates: {
-                    latitude: location.coords.latitude,
-                    longitude: location.coords.longitude,
-                  },
-                });
-              }, 50);
-            }
-          }}
-        >
-          <MaterialCommunityIcon
-            size={24}
-            color="#C76E16"
-            name="navigation-variant"
-          />
-        </Pressable>
-        
-        <View style={styles.navigationComponent}>
+      <View style={styles.unsupported}>
+        <Text style={styles.unsupportedText}>{t("map.unsupported")}</Text>
+      </View>
+    );
+  }
+
+  const mapProperties = { isMyLocationEnabled: permission === "granted" };
+  const mapUiSettings = { myLocationButtonEnabled: false };
+
+  return (
+    <View style={styles.container}>
+      {Platform.OS === "android" ? (
+        <GoogleMaps.View
+          ref={googleMapRef}
+          style={StyleSheet.absoluteFill}
+          cameraPosition={INITIAL_CAMERA}
+          markers={googleMarkers}
+          properties={mapProperties}
+          uiSettings={{ ...mapUiSettings, zoomControlsEnabled: false, mapToolbarEnabled: false }}
+          onMarkerClick={onMarkerClick}
+          onMapClick={() => setSelectedId(null)}
+        />
+      ) : (
+        <AppleMaps.View
+          ref={appleMapRef}
+          style={StyleSheet.absoluteFill}
+          cameraPosition={INITIAL_CAMERA}
+          markers={appleMarkers}
+          properties={mapProperties}
+          uiSettings={mapUiSettings}
+          onMarkerClick={onMarkerClick}
+          onMapClick={() => setSelectedId(null)}
+        />
+      )}
+
+      <View
+        pointerEvents="none"
+        style={[styles.statusScrim, { height: insets.top }]}
+      />
+
+      <View style={[styles.topArea, { top: insets.top + space[2] }]}>
+        <View style={styles.topBar}>
           <Pressable
-            onPress={() => {
-              router.navigate("profile");
-            }}
-            style={styles.navigationButton}
+            onPress={() => router.navigate("profile")}
+            accessibilityRole="button"
+            accessibilityLabel={t("map.openProfile")}
+            style={styles.avatarButton}
           >
-            <Image
-              source={profileData?.avatar_url}
-              style={styles.profilePicture}
+            <Avatar
+              size={44}
+              name={profileData?.name}
+              login={profileData?.login}
+              imageUrl={profileData?.avatar_url}
             />
           </Pressable>
-          <Text style={styles.navigationComponentBrand}>Community Cares</Text>
-          <Pressable
-            style={styles.navigationButton}
-            onPress={() => {
-              setShowFilter(true);
-            }}
+          <Text style={styles.wordmark} accessibilityRole="header" numberOfLines={1}>
+            {t("common.appName")}
+          </Text>
+          <IconButton
+            accessibilityLabel={t("map.openFilter")}
+            onPress={() => setShowFilter(true)}
           >
-            <MaterialCommunityIcon name="filter" size={24} color="#FFFF" />
-          </Pressable>
+            <SlidersHorizontal size={iconSize} color={iconColor} />
+          </IconButton>
         </View>
-        
-        <GoogleMaps.View
-          ref={mapRef}
-          cameraPosition={cameraPosition}
-          style={StyleSheet.absoluteFill}
-          markers={locations}
-        />
-      </>
-    );
-  } else {
-    return <Text>Maps are only available on Android and iOS</Text>;
-  }
+
+        {permission === "denied" && (
+          <View style={styles.alert} accessibilityRole="alert">
+            <MapPinOff size={18} color={color.status.warning.onSubtle} />
+            <View style={styles.alertText}>
+              <Text style={styles.alertTitle}>{t("map.noLocationTitle")}</Text>
+              <Text style={styles.alertBody}>{t("map.noLocationBody")}</Text>
+              <Pressable
+                onPress={allowLocation}
+                accessibilityRole="button"
+                hitSlop={12}
+              >
+                <Text style={styles.alertLink}>{t("map.allowLocation")}</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+      </View>
+
+      <Pressable
+        onPress={recenter}
+        accessibilityRole="button"
+        accessibilityLabel={t("map.locate")}
+        style={({ pressed }) => [
+          styles.locateButton,
+          {
+            bottom: selected ? sheetHeight + space[4] : insets.bottom + space[6],
+            right: space[4] + insets.right,
+          },
+          pressed && { backgroundColor: color.surface.sunken },
+        ]}
+      >
+        <LocateFixed size={22} color={color.action.default} />
+      </Pressable>
+
+      {selected && isLocationType(selected.type) && (
+        <BottomSheet
+          testID="location-sheet"
+          title={selected.name}
+          onClose={() => setSelectedId(null)}
+          onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
+        >
+          <TypeBadge type={selected.type} />
+          <View style={styles.infoRows}>
+            {!!selected.address && (
+              <View style={styles.infoRow} accessible accessibilityLabel={`${t("map.address")}: ${selected.address}`}>
+                <MapPinIcon size={16} color={color.text.secondary} />
+                <Text style={styles.infoText}>{selected.address}</Text>
+              </View>
+            )}
+            {!!selected.contact && (
+              <View style={styles.infoRow} accessible accessibilityLabel={`${t("map.contact")}: ${selected.contact}`}>
+                <Phone size={16} color={color.text.secondary} />
+                <Text style={styles.infoText}>{selected.contact}</Text>
+              </View>
+            )}
+          </View>
+        </BottomSheet>
+      )}
+
+      <BottomSheet
+        testID="filter-sheet"
+        modal
+        visible={showFilter}
+        title={t("map.filterTitle")}
+        onClose={() => setShowFilter(false)}
+        footer={
+          <View style={styles.filterActions}>
+            <View style={styles.filterAction}>
+              <Button variant="ghost" label={t("map.clear")} onPress={() => setDraftFilters([])} />
+            </View>
+            <View style={styles.filterAction}>
+              <Button label={t("map.showOnMap")} onPress={applyFilters} />
+            </View>
+          </View>
+        }
+      >
+        {LOCATION_TYPES.map((type) => (
+          <CheckboxRow
+            key={type}
+            label={t(locationTypeLabelKey(type))}
+            Icon={LOCATION_TYPE_ICON[type]}
+            checked={draftFilters.includes(type)}
+            onToggle={() => toggleDraft(type)}
+          />
+        ))}
+      </BottomSheet>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: color.surface.sunken,
   },
-  loadingLocationComponent: {
+  unsupported: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    padding: space[6],
+    backgroundColor: color.surface.canvas,
   },
-  map: {
-    width: "100%",
-    height: "100%",
-  },
-  navigationComponent: {
-    zIndex: 1,
-    width: "80%",
-    height: 56,
-    backgroundColor: "#FFF8F0",
-    borderRadius: 25,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    position: "absolute",
-    bottom: 64,
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginInline: "auto",
-    alignSelf: "center",
-    alignContent: "center",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.8,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 5,
-      },
-    }),
-  },
-  navigationComponentBrand: {
-    fontFamily: "Montserrat_900Black",
-    color: "#C76E16",
-  },
-  navigationButton: {
-    backgroundColor: "#C76E16",
-    borderRadius: 100,
-    padding: 8,
-    position: "relative",
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  profilePicture: {
-    zIndex: 2,
-    width: 28,
-    height: 28,
-    borderRadius: 100,
-  },
-  locationCenterButton: {
-    borderRadius: 100,
-    backgroundColor: "#FFF8F0",
-    position: "absolute",
-    bottom: 128,
-    left: 24,
-    width: 40,
-    height: 40,
-    zIndex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.8,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 5,
-      },
-    }),
-  },
-  markerContainer: {
-    padding: 16,
-    alignItems: "center",
-    borderRadius: 100,
-  },
-  establishmentHeadlineWrapper: {
-    flexDirection: "row",
-    gap: 16,
-    borderRadius: 12,
-  },
-  establishmentIcon: {
-    borderRadius: 100,
-    backgroundColor: "#EB841A",
-    width: 32,
-    height: 32,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  establishmentName: {
-    fontFamily: "Shrikhand_400Regular",
-    fontSize: 12,
-    color: "#EB841A",
-  },
-  establishmentAddress: {
-    fontSize: 8,
-    color: "#9F9B9B",
-    flexWrap: "wrap",
-    width: "80%",
-  },
-  establishmentHeadline: {},
-  establishmentContactWrapper: {
-    marginTop: 24,
-    flexDirection: "row",
-    gap: 16,
-    alignItems: "center",
-    justifyContent: "flex-start",
-    width: "100%",
-  },
-  establishmentContactInfo: {
-    flexDirection: "column",
-  },
-  establishmentContactText: {
-    fontFamily: "Montserrat_800ExtraBold",
-    color: "#9F9B9B",
-  },
-  setDirectionsButtonContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  setDirectionsButtonText: {
-    color: "#EB841A",
-    fontFamily: "Montserrat_200ExtraLight",
-    fontSize: 8,
-  },
-  errorMessageWrapper: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
-  },
-  errorMessageText: {
-    fontSize: 18,
+  unsupportedText: {
+    fontFamily: font.regular,
+    fontSize: fontSize.body,
     textAlign: "center",
+    color: color.text.primary,
+  },
+  statusScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: color.overlay.statusBar,
+  },
+  topArea: {
+    position: "absolute",
+    left: space[3],
+    right: space[3],
+    gap: space[3],
+  },
+  topBar: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingHorizontal: 6,
+    borderRadius: radius.full,
+    backgroundColor: color.surface.raised,
+    ...shadow,
+  },
+  avatarButton: {
+    borderRadius: radius.full,
+  },
+  wordmark: {
+    flex: 1,
+    textAlign: "center",
+    fontFamily: font.brand,
+    fontSize: fontSize.h4,
+    color: color.text.primary,
+  },
+  alert: {
+    flexDirection: "row",
+    gap: 10,
+    paddingVertical: space[3],
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.status.warning.default,
+    backgroundColor: color.status.warning.subtle,
+  },
+  alertText: {
+    flex: 1,
+    gap: 2,
+  },
+  alertTitle: {
+    fontFamily: font.bold,
+    fontSize: fontSize.small,
+    color: color.status.warning.onSubtle,
+  },
+  alertBody: {
+    fontFamily: font.regular,
+    fontSize: fontSize.caption,
+    color: color.status.warning.onSubtle,
+  },
+  alertLink: {
+    paddingTop: space[1],
+    fontFamily: font.bold,
+    fontSize: fontSize.caption,
+    textDecorationLine: "underline",
+    color: color.status.warning.onSubtle,
+  },
+  locateButton: {
+    position: "absolute",
+    width: 48,
+    height: 48,
+    borderRadius: radius.full,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: color.surface.raised,
+    ...shadow,
+  },
+  infoRows: {
+    gap: space[2],
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space[2],
+  },
+  infoText: {
+    flex: 1,
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: color.text.secondary,
+  },
+  filterActions: {
+    flexDirection: "row",
+    gap: space[3],
+    paddingTop: space[2],
+  },
+  filterAction: {
+    flex: 1,
   },
 });

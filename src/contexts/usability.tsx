@@ -9,7 +9,6 @@ export function UsabilityProvider({
   children,
 }: interfaces.UsabilityProviderProps) {
   const [showFilter, setShowFilter] = useState(false);
-  const [foreignUser, setForeignUser] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
 
   return (
@@ -17,8 +16,6 @@ export function UsabilityProvider({
       value={{
         showFilter,
         setShowFilter,
-        foreignUser,
-        setForeignUser,
         selectedFilters,
         setSelectedFilters,
       }}

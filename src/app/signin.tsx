@@ -1,30 +1,19 @@
-import React from "react";
-import { useRouter } from "expo-router";
 import { useContext, useEffect } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import { useRouter } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import { makeRedirectUri, useAuthRequest } from "expo-auth-session";
-import GitHubIcon from "@expo/vector-icons/FontAwesome";
-import GoogleIcon from "@expo/vector-icons/FontAwesome";
-import LoadingIcon from "@expo/vector-icons/MaterialCommunityIcons";
-import ErrorIcon from "@expo/vector-icons/MaterialIcons";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 
-import BackgroundImage from "../../assets/background-login-fix.svg";
 import AuthenticationContext from "@contexts/authentication";
 import { GITHUB_SCOPES } from "@services/github-auth";
+import { HeroMap } from "@components/HeroMap";
+import { Button } from "@components/ui/Button";
+import { Dialog } from "@components/ui/Dialog";
+import { Logo } from "@components/ui/Logo";
+import { useI18n } from "@i18n/index";
+import { color, font, fontSize, neutral, radius, shadow, space } from "@theme/tokens";
 import { env } from "env";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -55,8 +44,8 @@ export default function SignInScreen() {
     },
     discovery
   );
-  const sv = useSharedValue<number>(0);
   const router = useRouter();
+  const { t } = useI18n();
 
   useEffect(() => {
     if (response?.type === "success") {
@@ -67,156 +56,100 @@ export default function SignInScreen() {
   }, [response]);
 
   useEffect(() => {
-    sv.value = withRepeat(
-      withTiming(1, {
-        duration: 2000,
-        easing: Easing.bezier(0.25, -0.5, 0.25, 1),
-      }),
-      -1 // -1 means infinite loop
-    );
-  }, []);
-
-  useEffect(() => {
     if (isUserAuthenticated) {
       router.navigate("/map");
     }
   }, [isUserAuthenticated, router]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${sv.value * 360}deg` }],
-  }));
+  function retry() {
+    setShowSignInError(false);
+    signInWithGithub();
+  }
 
   return (
-    <>
-      {showSignInError && (
-        <View style={styles.errorModalOverlay}>
-          <View style={styles.errorModal}>
-            <ErrorIcon name="error" size={32} color="#EB841A" />
-            <Text style={styles.errorModalText}>
-              Unable to sign in, try again.
-            </Text>
-            <Pressable
-              onPress={() => setShowSignInError(false)}
-              style={{
-                marginLeft: "auto",
-              }}
-            >
-              <Text style={styles.errorModalConfirmButton}>OK</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
-      <View style={styles.container}>
-        <BackgroundImage width={"100%"} height={"100%"} />
-        <View style={styles.signInContainer}>
-          <TouchableOpacity
-            disabled={isAuthenticating}
-            style={styles.signInButton}
-            onPress={() => signInWithGithub()}
-          >
-            {isAuthenticating ? (
-              <>
-                <Text style={styles.textSignButton}>Authenticating</Text>
-                <Animated.View style={animatedStyle}>
-                  <LoadingIcon name="dots-circle" size={16} color="#FFFF" />
-                </Animated.View>
-              </>
-            ) : (
-              <>
-                <Text style={styles.textSignButton}>Github</Text>
-                <GitHubIcon name="github" size={16} color="#FFFF" />
-              </>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            disabled={true}
-            style={[styles.signInButton, { opacity: 0.7 }]}
-            onPress={() => {}}
-          >
-            {isAuthenticating ? (
-              <>
-                <Text style={styles.textSignButton}>Google</Text>
-                <GoogleIcon name="google" size={16} color="#FFFF" />
-              </>
-            ) : (
-              <>
-                <Text style={styles.textSignButton}>Google</Text>
-                <GoogleIcon name="google" size={16} color="#FFFF" />
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <View style={styles.hero}>
+        <HeroMap />
+        <Logo />
+        <Text style={styles.headline} accessibilityRole="header">
+          {t("signIn.headline")}
+        </Text>
+        <Text style={styles.body}>{t("signIn.body")}</Text>
       </View>
-    </>
+
+      <SafeAreaView edges={["bottom"]} style={styles.sheet}>
+        <Text style={styles.sheetTitle} accessibilityRole="header">
+          {t("signIn.title")}
+        </Text>
+        <Button
+          testID="sign-in-github"
+          variant="secondary"
+          size="provider"
+          label={isAuthenticating ? t("signIn.githubLoading") : t("signIn.github")}
+          loading={isAuthenticating}
+          disabled={!request}
+          leading={<FontAwesome name="github" size={20} color={neutral[900]} />}
+          onPress={() => signInWithGithub()}
+        />
+      </SafeAreaView>
+
+      <Dialog
+        testID="sign-in-error"
+        visible={showSignInError}
+        title={t("signIn.errorTitle")}
+        body={t("signIn.errorBody")}
+        onRequestClose={() => setShowSignInError(false)}
+        actions={
+          <>
+            <Button label={t("signIn.retry")} onPress={retry} />
+            <Button
+              variant="ghost"
+              label={t("common.close")}
+              onPress={() => setShowSignInError(false)}
+            />
+          </>
+        }
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    zIndex: 2,
+    backgroundColor: color.surface.brandTint,
   },
-  logo: {
-    marginBottom: 16,
-  },
-  brandName: {
-    fontSize: 24,
-    fontFamily: "Shrikhand_400Regular",
-    color: "#FFFF",
-    marginBottom: "auto",
-  },
-  signInContainer: {
-    position: "absolute",
-    bottom: 16,
-    zIndex: 3,
-  },
-  signInButton: {
-    backgroundColor: "#EB841A",
-    height: 40,
-    width: 250,
-    borderRadius: 12,
-    marginBottom: 16,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  textSignButton: {
-    color: "#FFFF",
-    fontSize: 16,
-    fontFamily: "Montserrat_700Bold",
-    marginRight: 8,
-  },
-  errorModalOverlay: {
+  hero: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-    position: "absolute",
-    zIndex: 4,
-    width: "100%",
-    height: "100%",
+    gap: space[4],
+    paddingTop: space[8],
+    paddingHorizontal: space[6],
+    paddingBottom: space[6],
   },
-  errorModal: {
-    borderRadius: 20,
-    zIndex: 5,
-    position: "absolute",
-    bottom: "45%",
-    left: "25%",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 24,
-    backgroundColor: "#FFFF",
-    padding: 16,
-    height: 150,
-    width: "50%",
+  headline: {
+    fontFamily: font.brand,
+    fontSize: fontSize.display,
+    color: neutral[900],
   },
-  errorModalText: {
-    fontFamily: "Montserrat_400Regular",
-    color: "#9F9B9B",
-    fontSize: 12,
+  body: {
+    fontFamily: font.regular,
+    fontSize: fontSize.body,
+    lineHeight: 24,
+    color: neutral[800],
   },
-  errorModalConfirmButton: {
-    fontFamily: "Montserrat_700Bold",
-    color: "#EB841A",
+  sheet: {
+    gap: 14,
+    paddingTop: space[6],
+    paddingHorizontal: space[6],
+    paddingBottom: space[4],
+    backgroundColor: color.surface.raised,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    ...shadow,
+  },
+  sheetTitle: {
+    fontFamily: font.bold,
+    fontSize: fontSize.h3,
+    color: color.text.primary,
   },
 });
