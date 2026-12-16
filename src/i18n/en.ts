@@ -32,7 +32,7 @@ export const en = {
   "locationType.hospital": "Hospital",
 
   "profile.title": "Profile",
-  "profile.help": "Frequently asked questions",
+  "profile.help": "Questions and answers",
   "profile.achievements": "Achievements",
   "profile.achievementsCount": "{done} of {total}",
   "profile.recentActivity": "Recent activity",
@@ -57,8 +57,27 @@ export const en = {
   "activity.meals.title": "Served meals at the shelter",
   "activity.meals.description": "Helped with the Saturday lunch.",
 
-  "faq.title": "Frequently asked questions",
-  "faq.intro": "Quick answers about Community Cares.",
+  "assistant.title": "Questions and answers",
+  "assistant.greeting":
+    "Hi! I answer questions about Community Cares and the approved places on the map.",
+  "assistant.commonQuestions": "Common questions",
+  "assistant.inputLabel": "Your question",
+  "assistant.placeholder": "Type your question",
+  "assistant.send": "Send",
+  "assistant.counter": "{count} of {max} characters",
+  "assistant.comingSoon":
+    "The AI assistant is coming soon. For now, tap a common question.",
+  "assistant.noticeTitle": "Do not send personal data",
+  "assistant.noticeBody":
+    "Your questions go to a free AI model that can keep the text.",
+  "assistant.pending": "Finding the answer…",
+  "assistant.youSaid": "You said",
+  "assistant.botSaid": "Community Cares answered",
+  "assistant.errorTitle": "Could not answer right now",
+  "assistant.errorBody": "Try again in a few minutes.",
+  "assistant.limitTitle": "You reached today's limit",
+  "assistant.limitBody": "You can ask new questions tomorrow.",
+  "assistant.retry": "Try again",
   "faq.find.question": "How do I find a place?",
   "faq.find.answer":
     "Open the map. The pins show the kitchens, shelters and hospitals that serve food near you.",

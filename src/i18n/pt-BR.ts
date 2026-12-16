@@ -35,7 +35,7 @@ export const ptBR: Record<MessageKey, string> = {
   "locationType.hospital": "Hospital",
 
   "profile.title": "Perfil",
-  "profile.help": "Perguntas frequentes",
+  "profile.help": "Perguntas e respostas",
   "profile.achievements": "Conquistas",
   "profile.achievementsCount": "{done} de {total}",
   "profile.recentActivity": "Atividade recente",
@@ -60,8 +60,27 @@ export const ptBR: Record<MessageKey, string> = {
   "activity.meals.title": "Serviu refeições no abrigo",
   "activity.meals.description": "Ajudou no almoço de sábado.",
 
-  "faq.title": "Perguntas frequentes",
-  "faq.intro": "Respostas rápidas sobre o Community Cares.",
+  "assistant.title": "Perguntas e respostas",
+  "assistant.greeting":
+    "Olá! Eu respondo perguntas sobre o Community Cares e sobre os locais aprovados no mapa.",
+  "assistant.commonQuestions": "Perguntas comuns",
+  "assistant.inputLabel": "Sua pergunta",
+  "assistant.placeholder": "Escreva sua pergunta",
+  "assistant.send": "Enviar",
+  "assistant.counter": "{count} de {max} caracteres",
+  "assistant.comingSoon":
+    "O assistente com IA chega em breve. Por enquanto, toque numa pergunta comum.",
+  "assistant.noticeTitle": "Não envie dados pessoais",
+  "assistant.noticeBody":
+    "Suas perguntas vão para um modelo de IA gratuito, que pode guardar o texto.",
+  "assistant.pending": "Buscando a resposta…",
+  "assistant.youSaid": "Você disse",
+  "assistant.botSaid": "O Community Cares respondeu",
+  "assistant.errorTitle": "Não foi possível responder agora",
+  "assistant.errorBody": "Tente de novo em alguns minutos.",
+  "assistant.limitTitle": "Você chegou ao limite de hoje",
+  "assistant.limitBody": "Você pode fazer novas perguntas amanhã.",
+  "assistant.retry": "Tentar de novo",
   "faq.find.question": "Como encontro um local?",
   "faq.find.answer":
     "Abra o mapa. Os pinos mostram cozinhas, abrigos e hospitais que servem comida perto de você.",

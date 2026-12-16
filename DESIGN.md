@@ -114,7 +114,9 @@ to false. Layouts must still work at 200 % text size.
 | Alert | Status subtle fill, status default border, radius `md`, title 14/700 and text 12 in the on-subtle color, one action. |
 | Dialog | `surface.raised`, radius `lg`, width = screen − 48, status icon circle 48, title 20/700, text 14 `text.secondary`, stacked full-width actions. |
 | Card | `surface.raised`, radius `lg`, border `border.default`, padding 16 (activity card 12, with a 64 px `neutral.100` photo slot). |
-| FAQ card | Card with a 40 px `surface.brandTint` icon circle, question 16/700 `text.primary`, answer 14 `text.secondary`. |
+| Suggestion chip | Height 44 minimum, radius `full`, side padding 14, gap 8, `surface.raised`, border 1 `border.strong`, icon 18 `text.secondary`, label 14/500 `text.primary`. Pressed fill `neutral.200`. The label wraps; the chip grows. |
+| Chat bubble | Max width 85 % of the row, padding 12/14, radius `lg`. Assistant: left, `surface.raised`, border `border.default`, a 2 px corner (`sm`) at the top left. User: right, `surface.brandTint`, a 2 px corner at the top right. Text 15 `text.primary`, line height 22, selectable, plain text only. |
+| Composer | Pinned to the bottom above the keyboard, `surface.raised`, top border `border.default`, padding 8/12 plus the bottom safe area. Text box: radius `md`, border 1 `border.strong` (focus 2 `border.focus`), min height 48, max 5 lines, text 16. Send button: 44 round, `action.default` fill, white `send-horizontal` 20; `surface.sunken` with `text.disabled` icon when the box is empty or a reply is pending. Counter 12 `text.secondary` from 80 % of the limit. |
 | Achievement card | Card 128 wide, 56 px icon circle, title 13/700, date 12 `text.secondary`. |
 
 ## Screens
@@ -129,7 +131,10 @@ to false. Layouts must still work at 200 % text size.
 | Map — filter | Mobile · Mapa — filtro | Sheet scrim, sheet with 4 filter rows, "Clear" (ghost) and "Show on map" (primary). The choice applies on "Show on map". |
 | Map — no location | Mobile · Mapa — sem localização | Warning alert under the top bar with "Allow location". |
 | Profile | Mobile · Perfil | Header with back and help, avatar with initials, achievements scroller, recent activity, impact card, sign-out button. |
-| FAQ | Mobile · Perguntas frequentes | Header with back, intro line, 5 FAQ cards. The answers follow the `.pen` text, which matches the app (submission is on the website). |
+| Questions and answers | Not in the `.pen` yet (this file defines it) | Replaces the FAQ screen (ADR-001). Header with back, title "Perguntas e respostas". The conversation scrolls: an assistant greeting bubble, the "Common questions" chips (the 5 approved FAQ questions), then the messages. The composer sits at the bottom. |
+| Q&A — assistant off | Same | No assistant client exists yet. A chip shows the question and its approved FAQ answer at once; nothing leaves the phone. The composer is disabled and shows the hint "The AI assistant is coming soon". No privacy notice, because nothing is sent. |
+| Q&A — assistant on | Same | Warning alert "Do not send personal data" above the first message until the first send of the session. Chips and the composer send the question. While a reply is pending, a bubble shows a spinner and "Finding the answer…", and the send button is disabled. |
+| Q&A — error | Same | Danger alert under the last question: "Could not answer right now" with "Try again". A daily limit shows its own text and no retry. |
 
 ## Accessibility
 
@@ -141,6 +146,9 @@ to false. Layouts must still work at 200 % text size.
 - Dialogs and sheets move focus inside when they open and return it when they
   close. Screen-reader users can close them.
 - Status is never shown by color alone: every status has text or an icon.
+- Chat: each bubble reads its author first ("You said", "Community Cares
+  answered"). A new answer and the error alert are announced as a polite live
+  region. Sending keeps the keyboard focus in the composer.
 
 ## Responsive behavior
 
@@ -151,7 +159,9 @@ to false. Layouts must still work at 200 % text size.
 
 ## Out of scope for this file
 
-- The LLM Q&A screen. Its frame must be added to the `.pen` and to this file
-  before it is built.
+- The `.pen` frame of the Questions and answers screen. This file defines the
+  screen until the frame exists; the frame must follow this file.
+- The assistant client, the server route and the OpenRouter configuration
+  (ADR-001). The screen runs without them.
 - Data behind the profile (achievements, activity, impact): this file defines
   the look only.

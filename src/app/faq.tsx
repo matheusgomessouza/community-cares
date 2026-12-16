@@ -1,14 +1,37 @@
+import { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BadgeCheck, Globe, HandHeart, Heart, Map, type LucideIcon } from "lucide-react-native";
+import { useReducedMotion } from "react-native-reanimated";
+import {
+  BadgeCheck,
+  CircleAlert,
+  Globe,
+  HandHeart,
+  Heart,
+  Map,
+  ShieldExclamationPoint,
+  type LucideIcon,
+} from "lucide-react-native";
 
-import { FrequentlyAskedQuestionCardComponent } from "@components/FrequentlyAskedQuestionCardComponent";
+import { ChatBubble } from "@components/ui/ChatBubble";
+import { Composer } from "@components/ui/Composer";
+import { InlineAlert } from "@components/ui/InlineAlert";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { SuggestionChip } from "@components/ui/SuggestionChip";
 import { useI18n, type MessageKey } from "@i18n/index";
+import { assistantClient, QUESTION_MAX_LENGTH, type AssistantReply } from "@services/assistant";
 import { color, font, fontSize, space } from "@theme/tokens";
 
-const QUESTIONS: Array<{ id: string; Icon: LucideIcon }> = [
+const COMMON_QUESTIONS: Array<{ id: string; Icon: LucideIcon }> = [
   { id: "find", Icon: Map },
   { id: "suggest", Icon: HandHeart },
   { id: "free", Icon: BadgeCheck },
@@ -16,23 +39,183 @@ const QUESTIONS: Array<{ id: string; Icon: LucideIcon }> = [
   { id: "why", Icon: Heart },
 ];
 
-export default function FrequentlyAskedQuestionsScreen() {
-  const { t } = useI18n();
+interface Message {
+  id: number;
+  author: "user" | "assistant";
+  text: string;
+}
+
+interface Failure {
+  reason: Extract<AssistantReply, { ok: false }>["reason"];
+  question: string;
+}
+
+export default function QuestionsAndAnswersScreen() {
+  const { t, locale } = useI18n();
+  const reduceMotion = useReducedMotion();
+  const assistantOn = assistantClient !== null;
+
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [hasSent, setHasSent] = useState(false);
+  const nextId = useRef(0);
+  const mounted = useRef(true);
+  const scroll = useRef<ScrollView>(null);
+
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    []
+  );
+
+  function append(author: Message["author"], text: string) {
+    const id = nextId.current++;
+    setMessages((current) => [...current, { id, author, text }]);
+  }
+
+  async function ask(question: string, { retry = false } = {}) {
+    if (!assistantClient || pending) return;
+    if (!retry) append("user", question);
+    setHasSent(true);
+    setFailure(null);
+    setPending(true);
+
+    let reply: AssistantReply;
+    try {
+      reply = await assistantClient(question, locale);
+    } catch {
+      reply = { ok: false, reason: "unavailable" };
+    }
+    if (!mounted.current) return;
+
+    setPending(false);
+    if (reply.ok) {
+      append("assistant", reply.text);
+    } else {
+      setFailure({ reason: reply.reason, question });
+    }
+  }
+
+  function pickCommonQuestion(id: string) {
+    const question = t(`faq.${id}.question` as MessageKey);
+    if (assistantOn) {
+      ask(question);
+      return;
+    }
+    append("user", question);
+    append("assistant", t(`faq.${id}.answer` as MessageKey));
+  }
+
+  function sendDraft() {
+    const question = draft.trim();
+    if (!question) return;
+    setDraft("");
+    ask(question);
+  }
+
+  const isLimit = failure?.reason === "limit";
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-      <ScreenHeader title={t("faq.title")} onBack={() => router.navigate("profile")} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.intro}>{t("faq.intro")}</Text>
-        {QUESTIONS.map(({ id, Icon }) => (
-          <FrequentlyAskedQuestionCardComponent
-            key={id}
-            Icon={Icon}
-            question={t(`faq.${id}.question` as MessageKey)}
-            answer={t(`faq.${id}.answer` as MessageKey)}
-          />
-        ))}
-      </ScrollView>
+      <ScreenHeader title={t("assistant.title")} onBack={() => router.navigate("profile")} />
+      <KeyboardAvoidingView
+        style={styles.body}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: !reduceMotion })}
+        >
+          <ChatBubble author="assistant" authorLabel={t("assistant.botSaid")}>
+            {t("assistant.greeting")}
+          </ChatBubble>
+
+          {assistantOn && !hasSent && (
+            <InlineAlert
+              testID="privacy-notice"
+              tone="warning"
+              Icon={ShieldExclamationPoint}
+              title={t("assistant.noticeTitle")}
+              body={t("assistant.noticeBody")}
+            />
+          )}
+
+          <View style={styles.suggestions}>
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              {t("assistant.commonQuestions")}
+            </Text>
+            {COMMON_QUESTIONS.map(({ id, Icon }) => (
+              <SuggestionChip
+                key={id}
+                Icon={Icon}
+                label={t(`faq.${id}.question` as MessageKey)}
+                disabled={pending}
+                onPress={() => pickCommonQuestion(id)}
+              />
+            ))}
+          </View>
+
+          {messages.map((message) => (
+            <ChatBubble
+              key={message.id}
+              testID={`message-${message.author}`}
+              author={message.author}
+              authorLabel={
+                message.author === "user" ? t("assistant.youSaid") : t("assistant.botSaid")
+              }
+            >
+              {message.text}
+            </ChatBubble>
+          ))}
+
+          {pending && (
+            <ChatBubble author="assistant" authorLabel={t("assistant.botSaid")} testID="pending">
+              <View
+                style={styles.pending}
+                accessible
+                accessibilityLabel={t("assistant.pending")}
+                accessibilityLiveRegion="polite"
+              >
+                <ActivityIndicator size="small" color={color.action.default} />
+                <Text style={styles.pendingText}>{t("assistant.pending")}</Text>
+              </View>
+            </ChatBubble>
+          )}
+
+          {failure && (
+            <InlineAlert
+              testID="assistant-error"
+              tone="danger"
+              Icon={CircleAlert}
+              title={isLimit ? t("assistant.limitTitle") : t("assistant.errorTitle")}
+              body={isLimit ? t("assistant.limitBody") : t("assistant.errorBody")}
+              action={
+                isLimit
+                  ? undefined
+                  : {
+                      label: t("assistant.retry"),
+                      onPress: () => ask(failure.question, { retry: true }),
+                    }
+              }
+            />
+          )}
+        </ScrollView>
+
+        <Composer
+          value={draft}
+          onChangeText={setDraft}
+          onSend={sendDraft}
+          maxLength={QUESTION_MAX_LENGTH}
+          disabled={!assistantOn || isLimit}
+          busy={pending}
+          hint={assistantOn ? undefined : t("assistant.comingSoon")}
+        />
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -42,15 +225,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: color.surface.canvas,
   },
+  body: {
+    flex: 1,
+  },
   content: {
     gap: space[3],
     paddingTop: space[2],
     paddingHorizontal: space[5],
-    paddingBottom: space[8],
+    paddingBottom: space[6],
   },
-  intro: {
-    fontFamily: font.regular,
+  suggestions: {
+    gap: space[2],
+  },
+  sectionLabel: {
+    paddingTop: space[2],
+    fontFamily: font.bold,
     fontSize: fontSize.small,
+    color: color.text.secondary,
+  },
+  pending: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+  },
+  pendingText: {
+    fontFamily: font.regular,
+    fontSize: 15,
     color: color.text.secondary,
   },
 });

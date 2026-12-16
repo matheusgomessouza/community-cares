@@ -17,6 +17,7 @@ import { BottomSheet } from "@components/ui/BottomSheet";
 import { Button } from "@components/ui/Button";
 import { CheckboxRow } from "@components/ui/CheckboxRow";
 import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
+import { InlineAlert } from "@components/ui/InlineAlert";
 import { TypeBadge } from "@components/ui/TypeBadge";
 import {
   LOCATION_TYPES,
@@ -327,20 +328,13 @@ export default function MapScreen() {
         </View>
 
         {permission === "denied" && (
-          <View style={styles.alert} accessibilityRole="alert">
-            <MapPinOff size={18} color={color.status.warning.onSubtle} />
-            <View style={styles.alertText}>
-              <Text style={styles.alertTitle}>{t("map.noLocationTitle")}</Text>
-              <Text style={styles.alertBody}>{t("map.noLocationBody")}</Text>
-              <Pressable
-                onPress={allowLocation}
-                accessibilityRole="button"
-                hitSlop={12}
-              >
-                <Text style={styles.alertLink}>{t("map.allowLocation")}</Text>
-              </Pressable>
-            </View>
-          </View>
+          <InlineAlert
+            tone="warning"
+            Icon={MapPinOff}
+            title={t("map.noLocationTitle")}
+            body={t("map.noLocationBody")}
+            action={{ label: t("map.allowLocation"), onPress: allowLocation }}
+          />
         )}
       </View>
 
@@ -466,37 +460,6 @@ const styles = StyleSheet.create({
     fontFamily: font.brand,
     fontSize: fontSize.h4,
     color: color.text.primary,
-  },
-  alert: {
-    flexDirection: "row",
-    gap: 10,
-    paddingVertical: space[3],
-    paddingHorizontal: 14,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.status.warning.default,
-    backgroundColor: color.status.warning.subtle,
-  },
-  alertText: {
-    flex: 1,
-    gap: 2,
-  },
-  alertTitle: {
-    fontFamily: font.bold,
-    fontSize: fontSize.small,
-    color: color.status.warning.onSubtle,
-  },
-  alertBody: {
-    fontFamily: font.regular,
-    fontSize: fontSize.caption,
-    color: color.status.warning.onSubtle,
-  },
-  alertLink: {
-    paddingTop: space[1],
-    fontFamily: font.bold,
-    fontSize: fontSize.caption,
-    textDecorationLine: "underline",
-    color: color.status.warning.onSubtle,
   },
   locateButton: {
     position: "absolute",
