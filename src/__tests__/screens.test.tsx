@@ -382,6 +382,23 @@ describe("Map screen", () => {
     mockRequestPermission.mockImplementationOnce(async () => mockPermission.current);
   });
 
+  it("keeps one watcher when the locate button runs during the first request", async () => {
+    let grant: (value: { status: string; canAskAgain: boolean }) => void = () => undefined;
+    mockRequestPermission.mockImplementationOnce(
+      () => new Promise((resolve) => (grant = resolve))
+    );
+    const { unmount } = await renderMap();
+
+    fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+    await act(async () => grant({ status: "granted", canAskAgain: true }));
+    fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+    await act(async () => {});
+
+    expect(mockStartWatcher).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(mockRemoveWatcher).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the profile from the top bar", async () => {
     await renderMap();
 

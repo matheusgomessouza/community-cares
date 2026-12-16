@@ -90,6 +90,7 @@ export default function MapScreen() {
   const hasCenteredOnUser = useRef(false);
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const mounted = useRef(true);
+  const startRequest = useRef<Promise<boolean> | null>(null);
 
   function moveCamera(latitude: number, longitude: number, zoom = FOCUS_ZOOM) {
     const camera = { coordinates: { latitude, longitude }, zoom };
@@ -103,7 +104,17 @@ export default function MapScreen() {
     }
   }
 
-  async function startWatchingLocation() {
+  // Mount and the locate button can both ask before the first GPS fix. One
+  // shared request keeps a single watcher; a second one would leak.
+  function startWatchingLocation(): Promise<boolean> {
+    if (watcher.current) return Promise.resolve(true);
+    startRequest.current ??= requestAndWatch().finally(() => {
+      startRequest.current = null;
+    });
+    return startRequest.current;
+  }
+
+  async function requestAndWatch() {
     try {
       const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
       if (!mounted.current) return true;
@@ -112,7 +123,6 @@ export default function MapScreen() {
         return canAskAgain;
       }
       setPermission("granted");
-      watcher.current?.remove();
       const subscription = await Location.watchPositionAsync(
         {
           accuracy: Location.LocationAccuracy.High,

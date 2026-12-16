@@ -69,11 +69,6 @@ export interface DestinationDirectionProps {
   directionIndex: number;
 }
 
-export interface AchievementToastComponentProps {
-  iconName: string;
-  achievementDescription: string;
-}
-
 export enum AchievementsProps {
   TRACE_LOCATION = "crosshairs-gps",
   KNOW_LOCATION_INFO = "information",
@@ -90,8 +85,3 @@ export interface UserAchievementServiceProps {
   achievements: AchievementsProps;
 }
 
-export interface FrequentlyAskedQuestionProps {
-  questionLabel: string;
-  questionAnswer: string;
-  iconName?: string;
-}
