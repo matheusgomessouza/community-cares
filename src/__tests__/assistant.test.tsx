@@ -37,7 +37,7 @@ jest.mock("@services/assistant", () => ({
   },
 }));
 
-import QuestionsAndAnswersScreen from "../app/faq";
+import QuestionsAndAnswersScreen from "../app/assistant";
 
 function deferred() {
   let resolve: (value: AssistantReply) => void = () => undefined;
@@ -187,7 +187,8 @@ describe("Questions and answers with an assistant client", () => {
     fireEvent.changeText(screen.getByLabelText("Your question"), "Hello?");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send" })));
 
-    expect(screen.getByText("You reached today's limit")).toBeTruthy();
+    expect(screen.getByText("Question limit reached")).toBeTruthy();
+    expect(screen.getByText("Try again later.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.getByLabelText("Your question").props.editable).toBe(false);
   });
@@ -231,5 +232,18 @@ describe("Questions and answers text scaling", () => {
       expect(node.props.maxFontSizeMultiplier).toBeUndefined();
       expect(StyleSheet.flatten(node.props.style)?.height).toBeUndefined();
     }
+  });
+});
+
+describe("Inline alert action", () => {
+  it("keeps a 44 px touch target", async () => {
+    mockClient.current = jest.fn().mockResolvedValue({ ok: false, reason: "unavailable" });
+    render(<QuestionsAndAnswersScreen />);
+
+    fireEvent.changeText(screen.getByLabelText("Your question"), "Hello?");
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send" })));
+
+    const target = screen.getByRole("button", { name: "Try again" });
+    expect(StyleSheet.flatten(target.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 });

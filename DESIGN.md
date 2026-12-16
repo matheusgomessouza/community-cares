@@ -111,7 +111,7 @@ to false. Layouts must still work at 200 % text size.
 | Type badge | `surface.brandTint`, radius `full`, label `action.default` 12/600, type icon. |
 | Filter row | Height 52, gap 12: checkbox 24 (radius 6, border 2; checked = `action.default` fill and white `check`; unchecked = `surface.raised` with `border.strong`), type icon 20 `text.secondary`, label 16 `text.primary`. |
 | Map pin | 40 circle `action.default`, white border 3, white type icon 18, soft shadow ellipse. Selected pin: 52 circle `action.pressed`, icon 24. |
-| Alert | Status subtle fill, status default border, radius `md`, title 14/700 and text 12 in the on-subtle color, one action. |
+| Alert | Status subtle fill, status default border, radius `md`, title 14/700 and text 12 in the on-subtle color, one action: underlined text 12/700 with a 44 px touch target. |
 | Dialog | `surface.raised`, radius `lg`, width = screen − 48, status icon circle 48, title 20/700, text 14 `text.secondary`, stacked full-width actions. |
 | Card | `surface.raised`, radius `lg`, border `border.default`, padding 16 (activity card 12, with a 64 px `neutral.100` photo slot). |
 | Suggestion chip | Height 44 minimum, radius `full`, side padding 14, gap 8, `surface.raised`, border 1 `border.strong`, icon 18 `text.secondary`, label 14/500 `text.primary`. Pressed fill `neutral.200`. The label wraps; the chip grows. |
@@ -134,7 +134,7 @@ to false. Layouts must still work at 200 % text size.
 | Questions and answers | Not in the `.pen` yet (this file defines it) | Replaces the FAQ screen (ADR-001). Header with back, title "Perguntas e respostas". The conversation scrolls: an assistant greeting bubble, the "Common questions" chips (the 5 approved FAQ questions), then the messages. The composer sits at the bottom. |
 | Q&A — assistant off | Same | No assistant client exists yet. A chip shows the question and its approved FAQ answer at once; nothing leaves the phone. The composer is disabled and shows the hint "The AI assistant is coming soon". No privacy notice, because nothing is sent. |
 | Q&A — assistant on | Same | Warning alert "Do not send personal data" above the first message until the first send of the session. Chips and the composer send the question. While a reply is pending, a bubble shows a spinner and "Finding the answer…", and the send button is disabled. |
-| Q&A — error | Same | Danger alert under the last question: "Could not answer right now" with "Try again". A daily limit shows its own text and no retry. |
+| Q&A — error | Same | Danger alert under the last question: "Could not answer right now" with "Try again". A limit (per minute or per day) shows "Question limit reached", "Try again later" and no retry. |
 
 ## Accessibility
 

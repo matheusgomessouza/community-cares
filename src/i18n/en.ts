@@ -75,8 +75,8 @@ export const en = {
   "assistant.botSaid": "Community Cares answered",
   "assistant.errorTitle": "Could not answer right now",
   "assistant.errorBody": "Try again in a few minutes.",
-  "assistant.limitTitle": "You reached today's limit",
-  "assistant.limitBody": "You can ask new questions tomorrow.",
+  "assistant.limitTitle": "Question limit reached",
+  "assistant.limitBody": "Try again later.",
   "assistant.retry": "Try again",
   "faq.find.question": "How do I find a place?",
   "faq.find.answer":

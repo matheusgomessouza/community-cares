@@ -27,7 +27,7 @@ export function InlineAlert({ tone, Icon, title, body, action, testID }: InlineA
         <Text style={[styles.title, { color: palette.onSubtle }]}>{title}</Text>
         <Text style={[styles.body, { color: palette.onSubtle }]}>{body}</Text>
         {action && (
-          <Pressable onPress={action.onPress} accessibilityRole="button" hitSlop={12}>
+          <Pressable onPress={action.onPress} accessibilityRole="button" style={styles.actionTarget}>
             <Text style={[styles.action, { color: palette.onSubtle }]}>{action.label}</Text>
           </Pressable>
         )}
@@ -57,8 +57,13 @@ const styles = StyleSheet.create({
     fontFamily: font.regular,
     fontSize: fontSize.caption,
   },
+  // The link text is small; the pressable keeps the 44 px touch target.
+  actionTarget: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+  },
   action: {
-    paddingTop: space[1],
     fontFamily: font.bold,
     fontSize: fontSize.caption,
     textDecorationLine: "underline",

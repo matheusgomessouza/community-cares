@@ -207,7 +207,7 @@ describe("Profile screen", () => {
     renderWithContexts(<ProfileScreen />);
 
     fireEvent.press(screen.getByRole("button", { name: "Questions and answers" }));
-    expect(mockRouter.navigate).toHaveBeenCalledWith("faq");
+    expect(mockRouter.navigate).toHaveBeenCalledWith("assistant");
   });
 });
 

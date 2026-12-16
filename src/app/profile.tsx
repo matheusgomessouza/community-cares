@@ -79,7 +79,7 @@ export default function ProfileScreen() {
         title={t("profile.title")}
         onBack={() => router.navigate("map")}
         trailing={
-          <IconButton accessibilityLabel={t("profile.help")} onPress={() => router.navigate("faq")}>
+          <IconButton accessibilityLabel={t("profile.help")} onPress={() => router.navigate("assistant")}>
             <CircleHelp size={iconSize} color={iconColor} />
           </IconButton>
         }

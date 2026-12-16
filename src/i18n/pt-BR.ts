@@ -78,8 +78,8 @@ export const ptBR: Record<MessageKey, string> = {
   "assistant.botSaid": "O Community Cares respondeu",
   "assistant.errorTitle": "Não foi possível responder agora",
   "assistant.errorBody": "Tente de novo em alguns minutos.",
-  "assistant.limitTitle": "Você chegou ao limite de hoje",
-  "assistant.limitBody": "Você pode fazer novas perguntas amanhã.",
+  "assistant.limitTitle": "Limite de perguntas atingido",
+  "assistant.limitBody": "Tente de novo mais tarde.",
   "assistant.retry": "Tentar de novo",
   "faq.find.question": "Como encontro um local?",
   "faq.find.answer":

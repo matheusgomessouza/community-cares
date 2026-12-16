@@ -35,7 +35,7 @@ export default function App() {
             <Stack.Screen name="signin" />
             <Stack.Screen name="map" />
             <Stack.Screen name="profile" />
-            <Stack.Screen name="faq" />
+            <Stack.Screen name="assistant" />
           </Stack>
         </UsabilityProvider>
       </AuthenticationProvider>
