@@ -97,7 +97,6 @@ jest.mock("expo-maps", () => {
   return { GoogleMaps: { View: MapView }, AppleMaps: { View: MapView } };
 });
 
-import FrequentlyAskedQuestionsScreen from "../app/faq";
 import ProfileScreen from "../app/profile";
 import SignInScreen from "../app/signin";
 import MapScreen from "../app/map";
@@ -153,28 +152,6 @@ beforeEach(() => {
   mockMapProps.current = {} as MapProps;
 });
 
-describe("FAQ screen", () => {
-  it("shows the 5 approved answers in Portuguese on a Portuguese device", () => {
-    mockLocales.current = [{ languageCode: "pt" }];
-    renderWithContexts(<FrequentlyAskedQuestionsScreen />);
-
-    expect(screen.getByRole("header", { name: "Perguntas frequentes" })).toBeTruthy();
-    expect(screen.getByText("Como encontro um local?")).toBeTruthy();
-    expect(screen.getByText("Posso indicar um local?")).toBeTruthy();
-    expect(screen.getByText("O app é gratuito?")).toBeTruthy();
-    expect(screen.getByText("Qual é o dado mundial?")).toBeTruthy();
-    expect(screen.getByText("Por que isso importa?")).toBeTruthy();
-  });
-
-  it("shows English text and goes back to the profile", () => {
-    renderWithContexts(<FrequentlyAskedQuestionsScreen />);
-
-    expect(screen.getByText("Is the app free?")).toBeTruthy();
-    fireEvent.press(screen.getByRole("button", { name: "Back" }));
-    expect(mockRouter.navigate).toHaveBeenCalledWith("profile");
-  });
-});
-
 describe("Text scaling", () => {
   it("never turns off font scaling and never fixes a text height", () => {
     mockLocales.current = [{ languageCode: "pt" }];
@@ -226,11 +203,11 @@ describe("Profile screen", () => {
     );
   });
 
-  it("opens the FAQ from the help button", () => {
+  it("opens questions and answers from the help button", () => {
     renderWithContexts(<ProfileScreen />);
 
-    fireEvent.press(screen.getByRole("button", { name: "Frequently asked questions" }));
-    expect(mockRouter.navigate).toHaveBeenCalledWith("faq");
+    fireEvent.press(screen.getByRole("button", { name: "Questions and answers" }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith("assistant");
   });
 });
 

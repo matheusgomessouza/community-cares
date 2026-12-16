@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts, Shrikhand_400Regular } from "@expo-google-fonts/shrikhand";
 import {
   Montserrat_400Regular,
+  Montserrat_500Medium,
   Montserrat_600SemiBold,
   Montserrat_700Bold,
 } from "@expo-google-fonts/montserrat";
@@ -13,6 +14,7 @@ export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     Shrikhand_400Regular,
     Montserrat_400Regular,
+    Montserrat_500Medium,
     Montserrat_600SemiBold,
     Montserrat_700Bold,
   });
@@ -33,7 +35,7 @@ export default function App() {
             <Stack.Screen name="signin" />
             <Stack.Screen name="map" />
             <Stack.Screen name="profile" />
-            <Stack.Screen name="faq" />
+            <Stack.Screen name="assistant" />
           </Stack>
         </UsabilityProvider>
       </AuthenticationProvider>

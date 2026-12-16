@@ -104,6 +104,7 @@ export const fontSize = {
 export const font = {
   brand: "Shrikhand_400Regular",
   regular: "Montserrat_400Regular",
+  medium: "Montserrat_500Medium",
   semibold: "Montserrat_600SemiBold",
   bold: "Montserrat_700Bold",
 } as const;
