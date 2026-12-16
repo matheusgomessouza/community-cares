@@ -1,0 +1,408 @@
+import type { ReactNode } from "react";
+import { Alert, Linking, StyleSheet, Text } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+
+import AuthenticationContext from "@contexts/authentication";
+import UsabilityContext from "@contexts/usability";
+import type * as interfaces from "@interfaces/index";
+
+const mockLocales = { current: [{ languageCode: "en" }] };
+jest.mock("expo-localization", () => ({
+  useLocales: () => mockLocales.current,
+}));
+
+// jest.mock factories run before the module body, so the router reads the
+// mock functions at call time and not at factory time.
+const mockRouter = { navigate: jest.fn(), replace: jest.fn() };
+jest.mock("expo-router", () => {
+  const router = {
+    navigate: (...args: unknown[]) => mockRouter.navigate(...args),
+    replace: (...args: unknown[]) => mockRouter.replace(...args),
+  };
+  return { router, useRouter: () => router };
+});
+
+jest.mock("@expo/vector-icons/FontAwesome", () => {
+  const { Text } = jest.requireActual("react-native");
+  return function FontAwesome({ name }: { name: string }) {
+    return <Text>{`icon:${name}`}</Text>;
+  };
+});
+
+jest.mock("react-native-safe-area-context", () => {
+  const { View } = jest.requireActual("react-native");
+  return {
+    SafeAreaView: ({ children, style }: { children: ReactNode; style: unknown }) => (
+      <View style={style}>{children}</View>
+    ),
+    useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }),
+  };
+});
+
+jest.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
+
+jest.mock("expo-image", () => {
+  const { View } = jest.requireActual("react-native");
+  return {
+    Image: (props: object) => <View testID="avatar-image" {...props} />,
+    useImage: (source: unknown) => ({ source }),
+  };
+});
+
+const mockSignIn = jest.fn();
+jest.mock("expo-auth-session", () => ({
+  makeRedirectUri: () => "community-cares://redirect",
+  useAuthRequest: () => [{ codeVerifier: "verifier" }, null, mockSignIn],
+}));
+jest.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: jest.fn() }));
+jest.mock("env", () => ({ env: { EXPO_PUBLIC_CLIENT_ID: "client" } }), { virtual: true });
+
+const mockDeleteToken = jest.fn();
+jest.mock("@services/github-auth", () => ({
+  GITHUB_SCOPES: ["read:user"],
+  deleteGithubToken: () => mockDeleteToken(),
+}));
+
+const mockGetLocations = jest.fn();
+jest.mock("@services/index", () => ({
+  CommunityCaresService: { getLocations: () => mockGetLocations() },
+  GitHubService: { getUserData: async () => undefined },
+}));
+
+const mockPermission = { current: { status: "granted", canAskAgain: true } };
+const mockRequestPermission = jest.fn(async () => mockPermission.current);
+const mockRemoveWatcher = jest.fn();
+const mockStartWatcher = jest.fn();
+jest.mock("expo-location", () => ({
+  LocationAccuracy: { High: 4 },
+  requestForegroundPermissionsAsync: () => mockRequestPermission(),
+  watchPositionAsync: async () => {
+    mockStartWatcher();
+    return { remove: mockRemoveWatcher };
+  },
+}));
+
+interface MapProps {
+  markers: Array<{ id: string }>;
+  properties: Record<string, unknown>;
+  onMarkerClick: (marker: { id?: string }) => void;
+}
+const mockMapProps = { current: {} as MapProps };
+jest.mock("expo-maps", () => {
+  const { View } = jest.requireActual("react-native");
+  function MapView(props: MapProps) {
+    mockMapProps.current = props;
+    return <View testID="map" />;
+  }
+  return { GoogleMaps: { View: MapView }, AppleMaps: { View: MapView } };
+});
+
+import FrequentlyAskedQuestionsScreen from "../app/faq";
+import ProfileScreen from "../app/profile";
+import SignInScreen from "../app/signin";
+import MapScreen from "../app/map";
+
+const profile: interfaces.UserDataProps = {
+  name: "Ana Souza",
+  avatar_url: "",
+  bio: "Volunteer",
+  login: "ana",
+  location: "Blumenau",
+};
+
+function renderWithContexts(
+  ui: ReactNode,
+  auth: Partial<interfaces.AuthenticationContextProps> = {},
+  usability: Partial<interfaces.UsabilityContextProps> = {}
+) {
+  const authValue = {
+    isUserAuthenticated: false,
+    setIsUserAuthenticated: jest.fn(),
+    showSignInError: false,
+    setShowSignInError: jest.fn(),
+    codeExchange: jest.fn(),
+    profileData: profile,
+    setProfileInfo: jest.fn(),
+    isAuthenticating: false,
+    setIsAuthenticating: jest.fn(),
+    ...auth,
+  } as interfaces.AuthenticationContextProps;
+  const usabilityValue = {
+    showFilter: false,
+    setShowFilter: jest.fn(),
+    selectedFilters: [],
+    setSelectedFilters: jest.fn(),
+    ...usability,
+  } as interfaces.UsabilityContextProps;
+
+  return {
+    authValue,
+    usabilityValue,
+    ...render(
+      <AuthenticationContext.Provider value={authValue}>
+        <UsabilityContext.Provider value={usabilityValue}>{ui}</UsabilityContext.Provider>
+      </AuthenticationContext.Provider>
+    ),
+  };
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockLocales.current = [{ languageCode: "en" }];
+  mockPermission.current = { status: "granted", canAskAgain: true };
+  mockMapProps.current = {} as MapProps;
+});
+
+describe("FAQ screen", () => {
+  it("shows the 5 approved answers in Portuguese on a Portuguese device", () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    renderWithContexts(<FrequentlyAskedQuestionsScreen />);
+
+    expect(screen.getByRole("header", { name: "Perguntas frequentes" })).toBeTruthy();
+    expect(screen.getByText("Como encontro um local?")).toBeTruthy();
+    expect(screen.getByText("Posso indicar um local?")).toBeTruthy();
+    expect(screen.getByText("O app é gratuito?")).toBeTruthy();
+    expect(screen.getByText("Qual é o dado mundial?")).toBeTruthy();
+    expect(screen.getByText("Por que isso importa?")).toBeTruthy();
+  });
+
+  it("shows English text and goes back to the profile", () => {
+    renderWithContexts(<FrequentlyAskedQuestionsScreen />);
+
+    expect(screen.getByText("Is the app free?")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith("profile");
+  });
+});
+
+describe("Text scaling", () => {
+  it("never turns off font scaling and never fixes a text height", () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    renderWithContexts(<ProfileScreen />);
+
+    for (const node of screen.UNSAFE_getAllByType(Text)) {
+      expect(node.props.allowFontScaling).not.toBe(false);
+      expect(node.props.maxFontSizeMultiplier).toBeUndefined();
+      expect(StyleSheet.flatten(node.props.style)?.height).toBeUndefined();
+    }
+  });
+});
+
+describe("Profile screen", () => {
+  it("shows initials when the profile has no photo", () => {
+    renderWithContexts(<ProfileScreen />);
+
+    expect(screen.getByText("AS")).toBeTruthy();
+    expect(screen.getByText("Ana Souza")).toBeTruthy();
+    expect(screen.getByText("5 of 15")).toBeTruthy();
+  });
+
+  it("signs out and opens the sign-in screen", async () => {
+    mockDeleteToken.mockResolvedValue(true);
+    const { authValue } = renderWithContexts(<ProfileScreen />);
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
+    });
+
+    expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
+    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+  });
+
+  it("keeps the session and warns when the token stays on the device", async () => {
+    mockDeleteToken.mockResolvedValue(false);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    mockLocales.current = [{ languageCode: "pt" }];
+    const { authValue } = renderWithContexts(<ProfileScreen />);
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Sair" }));
+    });
+
+    expect(authValue.setIsUserAuthenticated).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith(
+      "Não foi possível sair",
+      "Sua sessão continua ativa. Tente de novo."
+    );
+  });
+
+  it("opens the FAQ from the help button", () => {
+    renderWithContexts(<ProfileScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Frequently asked questions" }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith("faq");
+  });
+});
+
+describe("Sign-in screen", () => {
+  it("starts the GitHub sign-in", () => {
+    renderWithContexts(<SignInScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Continue with GitHub" }));
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a busy button while the code exchange runs", () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    renderWithContexts(<SignInScreen />, { isAuthenticating: true });
+
+    const button = screen.getByRole("button", { name: "Entrando com GitHub…" });
+    expect(button.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  });
+
+  it("retries from the error dialog", () => {
+    const { authValue } = renderWithContexts(<SignInScreen />, { showSignInError: true });
+
+    expect(screen.getByText("Could not sign in")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+
+    expect(authValue.setShowSignInError).toHaveBeenCalledWith(false);
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not show the Google button that has no sign-in flow", () => {
+    renderWithContexts(<SignInScreen />);
+    expect(screen.queryByText(/Google/)).toBeNull();
+  });
+});
+
+const LOCATIONS: interfaces.LocationsProps[] = [
+  {
+    id: 1,
+    name: "Cozinha Central",
+    type: "community-kitchen",
+    address: "Rua XV, 100",
+    contact: "(47) 3333-0000",
+    coords: { latitude: "-26.91", longitude: "-49.06" },
+  },
+  {
+    id: 2,
+    name: "Abrigo Norte",
+    type: "shelter",
+    address: "Rua 7, 20",
+    contact: "",
+    coords: { latitude: "-26.90", longitude: "-49.07" },
+  },
+  {
+    id: 4,
+    name: "Broken coordinates",
+    type: "hospital",
+    address: "",
+    contact: "",
+    coords: { latitude: "", longitude: "abc" },
+  },
+  {
+    id: 3,
+    name: "Unknown type",
+    type: "warehouse",
+    address: "",
+    contact: "",
+    coords: { latitude: "0", longitude: "0" },
+  },
+];
+
+async function renderMap(
+  usability: Partial<interfaces.UsabilityContextProps> = {}
+) {
+  mockGetLocations.mockResolvedValue({ data: { payload: LOCATIONS } });
+  const result = renderWithContexts(<MapScreen />, {}, usability);
+  await act(async () => {});
+  return result;
+}
+
+describe("Map screen", () => {
+  it("places one marker per known location type", async () => {
+    await renderMap();
+
+    expect(mockMapProps.current.markers.map((m) => m.id)).toEqual(["1", "2"]);
+  });
+
+  it("applies the selected filters", async () => {
+    await renderMap({ selectedFilters: ["shelter"] });
+
+    expect(mockMapProps.current.markers.map((m) => m.id)).toEqual(["2"]);
+  });
+
+  it("opens the location sheet when a marker is pressed", async () => {
+    await renderMap();
+
+    await act(async () => mockMapProps.current.onMarkerClick({ id: "1" }));
+
+    expect(screen.getByRole("header", { name: "Cozinha Central" })).toBeTruthy();
+    expect(screen.getByText("Community kitchen")).toBeTruthy();
+    expect(screen.getByText("Rua XV, 100")).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("Rua XV, 100")).toBeNull();
+  });
+
+  it("applies the filter choice only on Show on map", async () => {
+    const { usabilityValue } = await renderMap({ showFilter: true });
+
+    fireEvent.press(screen.getByRole("checkbox", { name: "Hospital" }));
+    expect(usabilityValue.setSelectedFilters).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
+    expect(usabilityValue.setSelectedFilters).toHaveBeenCalledWith(["hospital"]);
+    expect(usabilityValue.setShowFilter).toHaveBeenCalledWith(false);
+  });
+
+  it("warns when location access is denied", async () => {
+    mockPermission.current = { status: "denied", canAskAgain: true };
+    mockLocales.current = [{ languageCode: "pt" }];
+    await renderMap();
+
+    expect(screen.getByText("Sem acesso à sua localização")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Permitir localização" })).toBeTruthy();
+    expect(mockMapProps.current.properties).toEqual({ isMyLocationEnabled: false });
+  });
+
+  it("opens the system settings when Android will not ask again", async () => {
+    mockPermission.current = { status: "denied", canAskAgain: false };
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+    await renderMap();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Allow location" }));
+    });
+    expect(openSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes a location watcher that starts after the screen closes", async () => {
+    let grant: (value: { status: string; canAskAgain: boolean }) => void = () => undefined;
+    mockRequestPermission.mockImplementationOnce(
+      () => new Promise((resolve) => (grant = resolve))
+    );
+    const { unmount } = await renderMap();
+
+    unmount();
+    await act(async () => grant({ status: "granted", canAskAgain: true }));
+
+    expect(mockRemoveWatcher).toHaveBeenCalledTimes(mockStartWatcher.mock.calls.length);
+    mockRequestPermission.mockImplementationOnce(async () => mockPermission.current);
+  });
+
+  it("keeps one watcher when the locate button runs during the first request", async () => {
+    let grant: (value: { status: string; canAskAgain: boolean }) => void = () => undefined;
+    mockRequestPermission.mockImplementationOnce(
+      () => new Promise((resolve) => (grant = resolve))
+    );
+    const { unmount } = await renderMap();
+
+    fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+    await act(async () => grant({ status: "granted", canAskAgain: true }));
+    fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+    await act(async () => {});
+
+    expect(mockStartWatcher).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(mockRemoveWatcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the profile from the top bar", async () => {
+    await renderMap();
+
+    fireEvent.press(screen.getByRole("button", { name: "Open profile" }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith("profile");
+  });
+});

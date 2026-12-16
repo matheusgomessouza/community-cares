@@ -1,0 +1,96 @@
+import type { ReactNode } from "react";
+import { Modal, StyleSheet, Text, View } from "react-native";
+import { CircleAlert } from "lucide-react-native";
+import { useReducedMotion } from "react-native-reanimated";
+
+import { color, font, fontSize, radius, shadow, space } from "@theme/tokens";
+
+interface DialogProps {
+  visible: boolean;
+  title: string;
+  body: string;
+  onRequestClose: () => void;
+  actions: ReactNode;
+  testID?: string;
+}
+
+export function Dialog({
+  visible,
+  title,
+  body,
+  onRequestClose,
+  actions,
+  testID,
+}: DialogProps) {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduceMotion ? "none" : "fade"}
+      statusBarTranslucent
+      onRequestClose={onRequestClose}
+    >
+      <View style={styles.overlay}>
+        <View
+          testID={testID}
+          style={styles.dialog}
+          accessibilityViewIsModal
+          accessibilityRole="alert"
+        >
+          <View style={styles.iconCircle}>
+            <CircleAlert size={24} color={color.status.danger.onSubtle} />
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          <Text style={styles.body}>{body}</Text>
+          <View style={styles.actions}>{actions}</View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: color.overlay.dialog,
+    justifyContent: "center",
+    paddingHorizontal: space[6],
+  },
+  dialog: {
+    width: "100%",
+    maxWidth: 400,
+    alignSelf: "center",
+    backgroundColor: color.surface.raised,
+    borderRadius: radius.lg,
+    padding: space[6],
+    gap: space[3],
+    ...shadow,
+  },
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.full,
+    backgroundColor: color.status.danger.subtle,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  title: {
+    fontFamily: font.bold,
+    fontSize: fontSize.h3,
+    color: color.text.primary,
+  },
+  body: {
+    fontFamily: font.regular,
+    fontSize: fontSize.small,
+    lineHeight: 20,
+    color: color.text.secondary,
+  },
+  actions: {
+    gap: space[2],
+    paddingTop: space[2],
+  },
+});

@@ -1,0 +1,35 @@
+import { color } from "@theme/tokens";
+
+function luminance(hex: string) {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string) {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+// Every text pair the screens use must pass WCAG 2.2 AA for normal text.
+const TEXT_PAIRS: Array<[string, string, string]> = [
+  ["primary on canvas", color.text.primary, color.surface.canvas],
+  ["secondary on canvas", color.text.secondary, color.surface.canvas],
+  ["secondary on raised", color.text.secondary, color.surface.raised],
+  ["action on raised", color.action.default, color.surface.raised],
+  ["action on brand tint", color.action.default, color.surface.brandTint],
+  ["on-action on action", color.text.onAction, color.action.default],
+  ["on-action on pressed", color.text.onAction, color.action.pressed],
+  ["warning text on warning", color.status.warning.onSubtle, color.status.warning.subtle],
+  ["danger icon on danger", color.status.danger.onSubtle, color.status.danger.subtle],
+];
+
+describe("color tokens", () => {
+  it.each(TEXT_PAIRS)("%s reaches 4.5:1", (_name, foreground, background) => {
+    expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the input border at 3:1 for non-text contrast", () => {
+    expect(contrast(color.border.strong, color.surface.raised)).toBeGreaterThanOrEqual(3);
+  });
+});

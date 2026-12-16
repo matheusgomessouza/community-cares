@@ -14,7 +14,10 @@
       "@services/*": ["services/*"],
       "@contexts/*": ["contexts/*"],
       "@hooks/*": ["hooks/*"],
-      "@interfaces/*": ["interfaces/*"]
+      "@interfaces/*": ["interfaces/*"],
+      "@theme/*": ["theme/*"],
+      "@i18n/*": ["i18n/*"],
+      "@constants/*": ["constants/*"]
     }
   },
   "extends": "@tsconfig/react-native/tsconfig.json"
