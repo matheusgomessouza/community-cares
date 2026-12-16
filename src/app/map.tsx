@@ -89,6 +89,7 @@ export default function MapScreen() {
   const appleMapRef = useRef<ComponentRef<typeof AppleMaps.View>>(null);
   const hasCenteredOnUser = useRef(false);
   const watcher = useRef<Location.LocationSubscription | null>(null);
+  const mounted = useRef(true);
 
   function moveCamera(latitude: number, longitude: number, zoom = FOCUS_ZOOM) {
     const camera = { coordinates: { latitude, longitude }, zoom };
@@ -105,13 +106,14 @@ export default function MapScreen() {
   async function startWatchingLocation() {
     try {
       const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
+      if (!mounted.current) return true;
       if (status !== "granted") {
         setPermission("denied");
         return canAskAgain;
       }
       setPermission("granted");
       watcher.current?.remove();
-      watcher.current = await Location.watchPositionAsync(
+      const subscription = await Location.watchPositionAsync(
         {
           accuracy: Location.LocationAccuracy.High,
           timeInterval: 5000,
@@ -125,6 +127,13 @@ export default function MapScreen() {
           }
         }
       );
+      // The permission prompt can outlive the screen; a late subscription
+      // would keep the GPS on with nobody to remove it.
+      if (mounted.current) {
+        watcher.current = subscription;
+      } else {
+        subscription.remove();
+      }
     } catch (error) {
       console.error("Unable to start location updates", error);
       setPermission("denied");
@@ -140,7 +149,7 @@ export default function MapScreen() {
   async function getAllLocations() {
     try {
       const response = await Services.CommunityCaresService.getLocations();
-      setLocations(response?.data.payload ?? []);
+      if (mounted.current) setLocations(response?.data.payload ?? []);
     } catch (error) {
       console.error("Unable to retrieve Locations /getAllLocations", error);
     }
@@ -167,7 +176,10 @@ export default function MapScreen() {
     getAllLocations();
     getGitHubUserData();
     startWatchingLocation();
-    return () => watcher.current?.remove();
+    return () => {
+      mounted.current = false;
+      watcher.current?.remove();
+    };
   }, []);
 
   useEffect(() => {
@@ -179,6 +191,8 @@ export default function MapScreen() {
       locations.filter(
         (loc) =>
           isLocationType(loc.type) &&
+          Number.isFinite(parseFloat(loc.coords?.latitude)) &&
+          Number.isFinite(parseFloat(loc.coords?.longitude)) &&
           (selectedFilters.length === 0 || selectedFilters.includes(loc.type))
       ),
     [locations, selectedFilters]

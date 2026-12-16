@@ -42,6 +42,6 @@ const styles = StyleSheet.create({
     width: 18,
     height: 6,
     borderRadius: radius.full,
-    backgroundColor: "#1C191733",
+    backgroundColor: color.overlay.pinShadow,
   },
 });

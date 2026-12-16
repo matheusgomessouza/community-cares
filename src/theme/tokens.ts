@@ -64,6 +64,7 @@ export const color = {
     dialog: "#1C191799",
     sheet: "#1C191766",
     statusBar: "#FFFFFFCC",
+    pinShadow: "#1C191733",
     shadow: "#1C1917",
   },
 } as const;

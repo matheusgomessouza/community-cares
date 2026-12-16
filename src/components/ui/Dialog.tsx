@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { CircleAlert } from "lucide-react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
 import { color, font, fontSize, radius, shadow, space } from "@theme/tokens";
 
@@ -21,11 +22,13 @@ export function Dialog({
   actions,
   testID,
 }: DialogProps) {
+  const reduceMotion = useReducedMotion();
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={reduceMotion ? "none" : "fade"}
       statusBarTranslucent
       onRequestClose={onRequestClose}
     >

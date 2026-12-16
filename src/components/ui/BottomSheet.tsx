@@ -10,6 +10,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useReducedMotion } from "react-native-reanimated";
 import { X } from "lucide-react-native";
 
 import { useI18n } from "@i18n/index";
@@ -42,6 +43,7 @@ export function BottomSheet({
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
 
   const sheet = (
     <View
@@ -78,7 +80,7 @@ export function BottomSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={reduceMotion ? "none" : "slide"}
       statusBarTranslucent
       onRequestClose={onClose}
     >

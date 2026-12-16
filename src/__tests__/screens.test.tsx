@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Alert } from "react-native";
+import { Alert, Linking, StyleSheet, Text } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import AuthenticationContext from "@contexts/authentication";
@@ -70,10 +70,16 @@ jest.mock("@services/index", () => ({
 }));
 
 const mockPermission = { current: { status: "granted", canAskAgain: true } };
+const mockRequestPermission = jest.fn(async () => mockPermission.current);
+const mockRemoveWatcher = jest.fn();
+const mockStartWatcher = jest.fn();
 jest.mock("expo-location", () => ({
   LocationAccuracy: { High: 4 },
-  requestForegroundPermissionsAsync: async () => mockPermission.current,
-  watchPositionAsync: async () => ({ remove: jest.fn() }),
+  requestForegroundPermissionsAsync: () => mockRequestPermission(),
+  watchPositionAsync: async () => {
+    mockStartWatcher();
+    return { remove: mockRemoveWatcher };
+  },
 }));
 
 interface MapProps {
@@ -166,6 +172,19 @@ describe("FAQ screen", () => {
     expect(screen.getByText("Is the app free?")).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Back" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("profile");
+  });
+});
+
+describe("Text scaling", () => {
+  it("never turns off font scaling and never fixes a text height", () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    renderWithContexts(<ProfileScreen />);
+
+    for (const node of screen.UNSAFE_getAllByType(Text)) {
+      expect(node.props.allowFontScaling).not.toBe(false);
+      expect(node.props.maxFontSizeMultiplier).toBeUndefined();
+      expect(StyleSheet.flatten(node.props.style)?.height).toBeUndefined();
+    }
   });
 });
 
@@ -265,6 +284,14 @@ const LOCATIONS: interfaces.LocationsProps[] = [
     coords: { latitude: "-26.90", longitude: "-49.07" },
   },
   {
+    id: 4,
+    name: "Broken coordinates",
+    type: "hospital",
+    address: "",
+    contact: "",
+    coords: { latitude: "", longitude: "abc" },
+  },
+  {
     id: 3,
     name: "Unknown type",
     type: "warehouse",
@@ -328,6 +355,31 @@ describe("Map screen", () => {
     expect(screen.getByText("Sem acesso à sua localização")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Permitir localização" })).toBeTruthy();
     expect(mockMapProps.current.properties).toEqual({ isMyLocationEnabled: false });
+  });
+
+  it("opens the system settings when Android will not ask again", async () => {
+    mockPermission.current = { status: "denied", canAskAgain: false };
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+    await renderMap();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Allow location" }));
+    });
+    expect(openSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes a location watcher that starts after the screen closes", async () => {
+    let grant: (value: { status: string; canAskAgain: boolean }) => void = () => undefined;
+    mockRequestPermission.mockImplementationOnce(
+      () => new Promise((resolve) => (grant = resolve))
+    );
+    const { unmount } = await renderMap();
+
+    unmount();
+    await act(async () => grant({ status: "granted", canAskAgain: true }));
+
+    expect(mockRemoveWatcher).toHaveBeenCalledTimes(mockStartWatcher.mock.calls.length);
+    mockRequestPermission.mockImplementationOnce(async () => mockPermission.current);
   });
 
   it("opens the profile from the top bar", async () => {
