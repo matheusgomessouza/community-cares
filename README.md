@@ -162,13 +162,15 @@ setx PATH "%PATH%;%JAVA_HOME%\bin"
 **Android:**
 
 ```bash
-# Abra o Android Emulator
-# Open Android Emulator
-
-# Execute a build
-# Run the build
-npx expo run:android
+# Abra o Android Emulator antes / Open the Android Emulator first
+npm run android
 ```
+
+| Comando / Command | Quando usar / When to use |
+|---|---|
+| `npm run android` | Primeira build e uso diário / First build and daily use |
+| `npm run android:rebuild` | Depois de mudar o `app.json` ou um pacote nativo / After a change to `app.json` or a native package |
+| `npm run start:clear` | Depois de mudar o `.env`; aperte `r` no app / After a change to `.env`; press `r` in the app |
 
 **iOS:**
 
@@ -191,10 +193,10 @@ npx expo start
 npm test
 
 # Testes com cobertura / Tests with coverage
-npm run test:coverage
+npm test -- --coverage
 
 # Modo watch / Watch mode
-npm run test:watch
+npm run test:dev
 ```
 
 ---
