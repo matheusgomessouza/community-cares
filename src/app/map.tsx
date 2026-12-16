@@ -95,14 +95,17 @@ export default function MapScreen() {
 
   function moveCamera(latitude: number, longitude: number, zoom = FOCUS_ZOOM) {
     const camera = { coordinates: { latitude, longitude }, zoom };
-    if (Platform.OS === "android") {
-      googleMapRef.current?.setCameraPosition({
-        ...camera,
-        duration: reduceMotion ? 0 : motion.slow,
-      });
-    } else {
-      appleMapRef.current?.setCameraPosition(camera);
-    }
+    const move: unknown =
+      Platform.OS === "android"
+        ? googleMapRef.current?.setCameraPosition({
+            ...camera,
+            duration: reduceMotion ? 0 : motion.slow,
+          })
+        : appleMapRef.current?.setCameraPosition(camera);
+    // The types say void, but the native call returns a promise. A newer move
+    // or a map gesture cancels the running animation, and that promise then
+    // rejects with "Animation cancelled". The newer move wins; nothing to undo.
+    Promise.resolve(move).catch(() => undefined);
   }
 
   // Mount and the locate button can both ask before the first GPS fix. One

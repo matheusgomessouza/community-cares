@@ -73,10 +73,12 @@ const mockPermission = { current: { status: "granted", canAskAgain: true } };
 const mockRequestPermission = jest.fn(async () => mockPermission.current);
 const mockRemoveWatcher = jest.fn();
 const mockStartWatcher = jest.fn();
+const mockPositionListener: { current: ((position: unknown) => void) | null } = { current: null };
 jest.mock("expo-location", () => ({
   LocationAccuracy: { High: 4 },
   requestForegroundPermissionsAsync: () => mockRequestPermission(),
-  watchPositionAsync: async () => {
+  watchPositionAsync: async (_options: unknown, listener: (position: unknown) => void) => {
+    mockPositionListener.current = listener;
     mockStartWatcher();
     return { remove: mockRemoveWatcher };
   },
@@ -88,10 +90,14 @@ interface MapProps {
   onMarkerClick: (marker: { id?: string }) => void;
 }
 const mockMapProps = { current: {} as MapProps };
+const mockSetCameraPosition = jest.fn();
 jest.mock("expo-maps", () => {
   const { View } = jest.requireActual("react-native");
-  function MapView(props: MapProps) {
+  const { useImperativeHandle } = jest.requireActual("react");
+  // React 19 passes `ref` as a plain prop, so no forwardRef is needed.
+  function MapView(props: MapProps & { ref?: unknown }) {
     mockMapProps.current = props;
+    useImperativeHandle(props.ref, () => ({ setCameraPosition: mockSetCameraPosition }));
     return <View testID="map" />;
   }
   return { GoogleMaps: { View: MapView }, AppleMaps: { View: MapView } };
@@ -150,6 +156,12 @@ beforeEach(() => {
   mockLocales.current = [{ languageCode: "en" }];
   mockPermission.current = { status: "granted", canAskAgain: true };
   mockMapProps.current = {} as MapProps;
+  mockPositionListener.current = null;
+  // clearAllMocks keeps queued one-time implementations; a leftover deferred
+  // permission request would hang the next map test.
+  mockRequestPermission.mockReset();
+  mockRequestPermission.mockImplementation(async () => mockPermission.current);
+  mockSetCameraPosition.mockReset();
 });
 
 describe("Text scaling", () => {
@@ -356,7 +368,6 @@ describe("Map screen", () => {
     await act(async () => grant({ status: "granted", canAskAgain: true }));
 
     expect(mockRemoveWatcher).toHaveBeenCalledTimes(mockStartWatcher.mock.calls.length);
-    mockRequestPermission.mockImplementationOnce(async () => mockPermission.current);
   });
 
   it("keeps one watcher when the locate button runs during the first request", async () => {
@@ -374,6 +385,23 @@ describe("Map screen", () => {
     expect(mockStartWatcher).toHaveBeenCalledTimes(1);
     unmount();
     expect(mockRemoveWatcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a camera animation that a newer move cancels", async () => {
+    const unhandled = jest.fn();
+    process.on("unhandledRejection", unhandled);
+    mockSetCameraPosition.mockImplementation(() => Promise.reject(new Error("Animation cancelled")));
+    await renderMap();
+
+    expect(mockPositionListener.current).not.toBeNull();
+    await act(async () =>
+      mockPositionListener.current?.({ coords: { latitude: -26.9, longitude: -49.07 } })
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("unhandledRejection", unhandled);
+
+    expect(mockSetCameraPosition).toHaveBeenCalledTimes(1);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 
   it("opens the profile from the top bar", async () => {
