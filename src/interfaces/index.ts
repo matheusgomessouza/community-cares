@@ -14,7 +14,7 @@ export interface AuthenticationContextProps {
   setIsUserAuthenticated(value: boolean): void;
   showSignInError: boolean;
   setShowSignInError(value: boolean): void;
-  codeExchange(code: string, codeVerifier: string): void;
+  codeExchange(code: string, codeVerifier: string, adultTextVersion: string): void;
   profileData: UserDataProps | undefined;
   setProfileInfo(value: UserDataProps): void;
   isAuthenticating: boolean;
@@ -69,19 +69,8 @@ export interface DestinationDirectionProps {
   directionIndex: number;
 }
 
-export enum AchievementsProps {
-  TRACE_LOCATION = "crosshairs-gps",
-  KNOW_LOCATION_INFO = "information",
-}
-
 export interface AchievementActionProps {
   show: boolean;
   type: string;
-}
-
-export interface UserAchievementServiceProps {
-  username: string;
-  provider: string;
-  achievements: AchievementsProps;
 }
 

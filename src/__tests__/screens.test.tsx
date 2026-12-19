@@ -7,6 +7,7 @@ import UsabilityContext from "@contexts/usability";
 import type * as interfaces from "@interfaces/index";
 
 const mockLocales = { current: [{ languageCode: "en" }] };
+const mockAuthResponse: { current: unknown } = { current: null };
 jest.mock("expo-localization", () => ({
   useLocales: () => mockLocales.current,
 }));
@@ -52,7 +53,7 @@ jest.mock("expo-image", () => {
 const mockSignIn = jest.fn();
 jest.mock("expo-auth-session", () => ({
   makeRedirectUri: () => "community-cares://redirect",
-  useAuthRequest: () => [{ codeVerifier: "verifier" }, null, mockSignIn],
+  useAuthRequest: () => [{ codeVerifier: "verifier" }, mockAuthResponse.current, mockSignIn],
 }));
 jest.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: jest.fn() }));
 jest.mock("env", () => ({ env: { EXPO_PUBLIC_CLIENT_ID: "client" } }), { virtual: true });
@@ -63,9 +64,26 @@ jest.mock("@services/github-auth", () => ({
   deleteGithubToken: () => mockDeleteToken(),
 }));
 
+const mockClearSession = jest.fn();
+const mockGetRefreshToken = jest.fn();
+jest.mock("@services/session", () => {
+  class SessionExpiredError extends Error {}
+  return {
+    SessionExpiredError,
+    clearSession: () => mockClearSession(),
+    getRefreshToken: () => mockGetRefreshToken(),
+  };
+});
+
 const mockGetLocations = jest.fn();
+const mockDeleteAccount = jest.fn();
+const mockPostLogout = jest.fn();
 jest.mock("@services/index", () => ({
-  CommunityCaresService: { getLocations: () => mockGetLocations() },
+  CommunityCaresService: {
+    getLocations: () => mockGetLocations(),
+    deleteAccount: () => mockDeleteAccount(),
+    postLogout: (token: string) => mockPostLogout(token),
+  },
   GitHubService: { getUserData: async () => undefined },
 }));
 
@@ -106,6 +124,8 @@ jest.mock("expo-maps", () => {
 import ProfileScreen from "../app/profile";
 import SignInScreen from "../app/signin";
 import MapScreen from "../app/map";
+import Redirect from "../app/index";
+import { SessionExpiredError } from "@services/session";
 
 const profile: interfaces.UserDataProps = {
   name: "Ana Souza",
@@ -162,6 +182,9 @@ beforeEach(() => {
   mockRequestPermission.mockReset();
   mockRequestPermission.mockImplementation(async () => mockPermission.current);
   mockSetCameraPosition.mockReset();
+  mockAuthResponse.current = null;
+  mockGetRefreshToken.mockResolvedValue("rt-1");
+  mockClearSession.mockResolvedValue(true);
 });
 
 describe("Text scaling", () => {
@@ -186,20 +209,29 @@ describe("Profile screen", () => {
     expect(screen.getByText("5 of 15")).toBeTruthy();
   });
 
-  it("signs out and opens the sign-in screen", async () => {
-    mockDeleteToken.mockResolvedValue(true);
+  it("shows no sample activity or impact numbers (ADR-002)", () => {
+    renderWithContexts(<ProfileScreen />);
+
+    expect(screen.queryByText("Recent activity")).toBeNull();
+    expect(screen.queryByText("My impact")).toBeNull();
+    expect(screen.queryByText("85")).toBeNull();
+  });
+
+  it("revokes the server session, signs out and opens the sign-in screen", async () => {
     const { authValue } = renderWithContexts(<ProfileScreen />);
 
     await act(async () => {
       fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
     });
 
+    expect(mockPostLogout).toHaveBeenCalledWith("rt-1");
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
     expect(mockRouter.replace).toHaveBeenCalledWith("signin");
   });
 
   it("keeps the session and warns when the token stays on the device", async () => {
-    mockDeleteToken.mockResolvedValue(false);
+    mockClearSession.mockResolvedValue(false);
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     mockLocales.current = [{ languageCode: "pt" }];
     const { authValue } = renderWithContexts(<ProfileScreen />);
@@ -215,6 +247,74 @@ describe("Profile screen", () => {
     );
   });
 
+  it("deletes the account only after the confirmation", async () => {
+    mockDeleteAccount.mockResolvedValue(undefined);
+    const { authValue } = renderWithContexts(<ProfileScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    expect(screen.getByText("Delete your account?")).toBeTruthy();
+    expect(mockDeleteAccount).not.toHaveBeenCalled();
+
+    const buttons = screen.getAllByRole("button", { name: "Delete account" });
+    await act(async () => {
+      fireEvent.press(buttons[buttons.length - 1]);
+    });
+
+    expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
+    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+  });
+
+  it("cancels the deletion from the dialog", () => {
+    renderWithContexts(<ProfileScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(mockDeleteAccount).not.toHaveBeenCalled();
+    expect(screen.queryByText("Delete your account?")).toBeNull();
+  });
+
+  it("keeps the session and warns when the deletion fails", async () => {
+    mockDeleteAccount.mockRejectedValue(new Error("Network Error"));
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    mockLocales.current = [{ languageCode: "pt" }];
+    const { authValue } = renderWithContexts(<ProfileScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Excluir conta" }));
+    const buttons = screen.getAllByRole("button", { name: "Excluir conta" });
+    await act(async () => {
+      fireEvent.press(buttons[buttons.length - 1]);
+    });
+
+    expect(alert).toHaveBeenCalledWith(
+      "Não foi possível excluir a conta",
+      "Confira sua conexão e tente de novo."
+    );
+    expect(mockClearSession).not.toHaveBeenCalled();
+    expect(authValue.setIsUserAuthenticated).not.toHaveBeenCalled();
+  });
+
+  it("asks for a new sign-in when the session ended before the deletion", async () => {
+    mockDeleteAccount.mockRejectedValue(new SessionExpiredError());
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    renderWithContexts(<ProfileScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    const buttons = screen.getAllByRole("button", { name: "Delete account" });
+    await act(async () => {
+      fireEvent.press(buttons[buttons.length - 1]);
+    });
+
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      "Sign in again",
+      "Your session ended. Sign in again to delete your account.",
+      expect.any(Array)
+    );
+  });
+
   it("opens questions and answers from the help button", () => {
     renderWithContexts(<ProfileScreen />);
 
@@ -224,11 +324,41 @@ describe("Profile screen", () => {
 });
 
 describe("Sign-in screen", () => {
-  it("starts the GitHub sign-in", () => {
+  it("starts the GitHub sign-in only after the 18+ confirmation", () => {
     renderWithContexts(<SignInScreen />);
 
+    const button = screen.getByRole("button", { name: "Continue with GitHub" });
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(button);
+    expect(mockSignIn).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
     fireEvent.press(screen.getByRole("button", { name: "Continue with GitHub" }));
     expect(mockSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the code with the 18+ text version after the confirmation", () => {
+    const { authValue, usabilityValue, rerender } = renderWithContexts(<SignInScreen />);
+    fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
+
+    mockAuthResponse.current = { type: "success", params: { code: "code-1" } };
+    // The same tree keeps the screen mounted, so the checkbox state stays.
+    rerender(
+      <AuthenticationContext.Provider value={authValue}>
+        <UsabilityContext.Provider value={usabilityValue}>
+          <SignInScreen />
+        </UsabilityContext.Provider>
+      </AuthenticationContext.Provider>
+    );
+
+    expect(authValue.codeExchange).toHaveBeenCalledWith("code-1", "verifier", "2026-12-19");
+  });
+
+  it("does not exchange a code without the 18+ confirmation", () => {
+    mockAuthResponse.current = { type: "success", params: { code: "code-1" } };
+    const { authValue } = renderWithContexts(<SignInScreen />);
+
+    expect(authValue.codeExchange).not.toHaveBeenCalled();
   });
 
   it("shows a busy button while the code exchange runs", () => {
@@ -241,6 +371,7 @@ describe("Sign-in screen", () => {
 
   it("retries from the error dialog", () => {
     const { authValue } = renderWithContexts(<SignInScreen />, { showSignInError: true });
+    fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
 
     expect(screen.getByText("Could not sign in")).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Try again" }));
@@ -252,6 +383,25 @@ describe("Sign-in screen", () => {
   it("does not show the Google button that has no sign-in flow", () => {
     renderWithContexts(<SignInScreen />);
     expect(screen.queryByText(/Google/)).toBeNull();
+  });
+});
+
+describe("Launch screen", () => {
+  it("sends an install without a server session to the sign-in and removes its GitHub token", async () => {
+    mockGetRefreshToken.mockResolvedValue(null);
+    renderWithContexts(<Redirect />);
+
+    expect(await screen.findByText("Continue with GitHub")).toBeTruthy();
+    expect(mockDeleteToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a signed-in install on the map", async () => {
+    mockGetLocations.mockResolvedValue({ data: { payload: [] } });
+    renderWithContexts(<Redirect />);
+
+    expect(await screen.findByRole("button", { name: "Open profile" })).toBeTruthy();
+    expect(screen.queryByText("Continue with GitHub")).toBeNull();
+    expect(mockDeleteToken).not.toHaveBeenCalled();
   });
 });
 

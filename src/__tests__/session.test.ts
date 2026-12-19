@@ -1,0 +1,204 @@
+import * as SecureStore from "expo-secure-store";
+
+import {
+  ACCESS_TOKEN_KEY,
+  REFRESH_TOKEN_KEY,
+  SessionExpiredError,
+  clearSession,
+  saveSession,
+} from "@services/session";
+import { GITHUB_TOKEN_KEY } from "@services/github-auth";
+import {
+  deleteAccount,
+  postAuthenticateUser,
+  postLogout,
+} from "@services/community-cares";
+
+const mockPost = jest.fn();
+const mockDelete = jest.fn();
+
+jest.mock("axios", () => {
+  const actual = jest.requireActual("axios");
+  return {
+    ...actual,
+    create: () => ({
+      get: jest.fn(),
+      post: (...args: unknown[]) => mockPost(...args),
+      delete: (...args: unknown[]) => mockDelete(...args),
+    }),
+  };
+});
+jest.mock("../env", () => ({ env: { EXPO_PUBLIC_API: "https://api.example.test" } }));
+jest.mock("expo-secure-store", () => {
+  const store = new Map<string, string>();
+  return {
+    __store: store,
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
+
+const store: Map<string, string> = (SecureStore as unknown as { __store: Map<string, string> })
+  .__store;
+
+function axiosError(status: number, secret = "") {
+  return Object.assign(new Error(`Request failed with status code ${status}`), {
+    isAxiosError: true,
+    config: { headers: { Authorization: `Bearer ${secret}` }, data: secret },
+    response: { status },
+  });
+}
+
+let log: jest.SpyInstance;
+
+beforeEach(() => {
+  store.clear();
+  jest.clearAllMocks();
+  log = jest.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => log.mockRestore());
+
+describe("saveSession", () => {
+  it("keeps both server tokens", async () => {
+    expect(await saveSession({ access_token: "at-1", refresh_token: "rt-1" })).toBe(true);
+    expect(store.get(ACCESS_TOKEN_KEY)).toBe("at-1");
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-1");
+  });
+
+  it("removes the previous session when the answer has no refresh token", async () => {
+    store.set(ACCESS_TOKEN_KEY, "old-at");
+    store.set(REFRESH_TOKEN_KEY, "old-rt");
+
+    expect(await saveSession({ access_token: "at-1" })).toBe(false);
+    expect(store.size).toBe(0);
+  });
+});
+
+describe("clearSession", () => {
+  it("removes the server tokens and the GitHub token", async () => {
+    store.set(ACCESS_TOKEN_KEY, "at");
+    store.set(REFRESH_TOKEN_KEY, "rt");
+    store.set(GITHUB_TOKEN_KEY, "gho");
+
+    expect(await clearSession()).toBe(true);
+    expect(store.size).toBe(0);
+  });
+
+  it("reports a failure when a token stays on the device", async () => {
+    store.set(REFRESH_TOKEN_KEY, "rt");
+    jest.mocked(SecureStore.deleteItemAsync).mockImplementation(async () => {
+      throw new Error("keychain busy");
+    });
+
+    expect(await clearSession()).toBe(false);
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt");
+    jest.mocked(SecureStore.deleteItemAsync).mockImplementation(
+      async (key: string) => void store.delete(key)
+    );
+  });
+});
+
+describe("postAuthenticateUser", () => {
+  it("sends the 18+ confirmation and its text version", async () => {
+    mockPost.mockResolvedValue({ data: {} });
+
+    await postAuthenticateUser("code-1", "verifier-1", "2026-12-19");
+
+    expect(mockPost).toHaveBeenCalledWith("/users/authenticate/github", {
+      code: "code-1",
+      code_verifier: "verifier-1",
+      env: "mobile",
+      adult_confirmed: true,
+      adult_text_version: "2026-12-19",
+    });
+  });
+
+  it("throws, so the sign-in shows its error, and logs no OAuth code", async () => {
+    mockPost.mockRejectedValue(axiosError(500, "code-secret"));
+
+    await expect(postAuthenticateUser("code-secret", "v", "2026-12-19")).rejects.toThrow();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("code-secret");
+  });
+});
+
+describe("deleteAccount", () => {
+  beforeEach(() => {
+    store.set(ACCESS_TOKEN_KEY, "at-old");
+    store.set(REFRESH_TOKEN_KEY, "rt-old");
+  });
+
+  it("sends the access token", async () => {
+    mockDelete.mockResolvedValue({ status: 204 });
+
+    await deleteAccount();
+
+    expect(mockDelete).toHaveBeenCalledWith("/me", {
+      headers: { Authorization: "Bearer at-old" },
+    });
+  });
+
+  it("refreshes an expired access token once and saves the new pair", async () => {
+    mockDelete
+      .mockRejectedValueOnce(axiosError(401, "at-old"))
+      .mockResolvedValueOnce({ status: 204 });
+    mockPost.mockResolvedValue({ data: { access_token: "at-new", refresh_token: "rt-new" } });
+
+    await deleteAccount();
+
+    expect(mockPost).toHaveBeenCalledWith("/auth/refresh", { refresh_token: "rt-old" });
+    expect(mockDelete).toHaveBeenLastCalledWith("/me", {
+      headers: { Authorization: "Bearer at-new" },
+    });
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-new");
+  });
+
+  it("shares 1 refresh between parallel calls, because the server rotates the token", async () => {
+    let release: (value: unknown) => void = () => undefined;
+    mockDelete.mockImplementation(async (_url: string, config: { headers: { Authorization: string } }) => {
+      if (config.headers.Authorization === "Bearer at-old") throw axiosError(401);
+      return { status: 204 };
+    });
+    mockPost.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ data: { access_token: "at-new", refresh_token: "rt-new" } });
+        })
+    );
+
+    const calls = Promise.all([deleteAccount(), deleteAccount(), deleteAccount()]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    release(undefined);
+    await calls;
+
+    expect(mockPost).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends the session when the refresh token is refused", async () => {
+    mockDelete.mockRejectedValue(axiosError(401));
+    mockPost.mockRejectedValue(axiosError(401, "rt-old"));
+
+    await expect(deleteAccount()).rejects.toBeInstanceOf(SessionExpiredError);
+  });
+
+  it("does not refresh on an error that is not 401", async () => {
+    mockDelete.mockRejectedValue(axiosError(500, "at-old"));
+
+    await expect(deleteAccount()).rejects.toThrow("500");
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("at-old");
+  });
+});
+
+describe("postLogout", () => {
+  it("revokes the refresh token without blocking and logs no token", async () => {
+    mockPost.mockRejectedValue(axiosError(503, "rt-secret"));
+
+    expect(postLogout("rt-secret")).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(mockPost).toHaveBeenCalledWith("/auth/logout", { refresh_token: "rt-secret" });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("rt-secret");
+  });
+});

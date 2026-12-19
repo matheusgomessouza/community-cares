@@ -4,6 +4,7 @@ export const ptBR: Record<MessageKey, string> = {
   "common.appName": "Community Cares",
   "common.back": "Voltar",
   "common.close": "Fechar",
+  "common.cancel": "Cancelar",
 
   "signIn.headline": "Comida perto de você, sem custo.",
   "signIn.body":
@@ -14,6 +15,7 @@ export const ptBR: Record<MessageKey, string> = {
   "signIn.errorTitle": "Não foi possível entrar",
   "signIn.errorBody": "Confira sua conexão e tente de novo.",
   "signIn.retry": "Tentar de novo",
+  "signIn.adultConfirm": "Confirmo que tenho 18 anos ou mais",
 
   "map.openProfile": "Abrir perfil",
   "map.openFilter": "Filtrar locais",
@@ -38,27 +40,25 @@ export const ptBR: Record<MessageKey, string> = {
   "profile.help": "Perguntas e respostas",
   "profile.achievements": "Conquistas",
   "profile.achievementsCount": "{done} de {total}",
-  "profile.recentActivity": "Atividade recente",
-  "profile.myImpact": "Meu impacto",
-  "profile.peopleHelped": "Pessoas ajudadas",
-  "profile.hoursVolunteered": "Horas de voluntariado",
-  "profile.projectsSupported": "Projetos apoiados",
   "profile.signOut": "Sair",
   "profile.signOutFailedTitle": "Não foi possível sair",
   "profile.signOutFailedBody": "Sua sessão continua ativa. Tente de novo.",
-  "profile.photoPlaceholder": "Sem foto",
+  "profile.deleteAccount": "Excluir conta",
+  "profile.deleteTitle": "Excluir sua conta?",
+  "profile.deleteBody":
+    "Isso apaga sua conta do Community Cares e todos os dados dela. Não dá para desfazer. Sua conta do GitHub não muda.",
+  "profile.deleteConfirm": "Excluir conta",
+  "profile.deleting": "Excluindo…",
+  "profile.deleteFailedTitle": "Não foi possível excluir a conta",
+  "profile.deleteFailedBody": "Confira sua conexão e tente de novo.",
+  "profile.sessionEndedTitle": "Entre de novo",
+  "profile.sessionEndedBody": "Sua sessão terminou. Entre de novo para excluir sua conta.",
 
   "achievement.streetAngel": "Anjo da rua",
   "achievement.guide": "Guia",
   "achievement.firstAid": "Primeiro socorro",
   "achievement.shelterBuilder": "Construtor de abrigos",
   "achievement.mealDonor": "Doador de refeições",
-
-  "activity.clothes.title": "Doou roupas no Centro",
-  "activity.clothes.description":
-    "Entregou roupas de inverno no ponto de coleta.",
-  "activity.meals.title": "Serviu refeições no abrigo",
-  "activity.meals.description": "Ajudou no almoço de sábado.",
 
   "assistant.title": "Perguntas e respostas",
   "assistant.greeting":

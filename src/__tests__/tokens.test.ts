@@ -25,6 +25,8 @@ const TEXT_PAIRS: Array<[string, string, string]> = [
   ["on-action on pressed", color.text.onAction, color.action.pressed],
   ["warning text on warning", color.status.warning.onSubtle, color.status.warning.subtle],
   ["danger icon on danger", color.status.danger.onSubtle, color.status.danger.subtle],
+  ["on-action on danger button", color.text.onAction, color.status.danger.default],
+  ["on-action on pressed danger button", color.text.onAction, color.status.danger.onSubtle],
 ];
 
 describe("color tokens", () => {
