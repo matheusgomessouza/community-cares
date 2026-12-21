@@ -25,9 +25,19 @@ export async function saveSession(session?: Partial<ServerSession>): Promise<boo
     for (const key of SERVER_KEYS) await SecureStore.deleteItemAsync(key);
     return false;
   }
-  await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, session.access_token);
-  await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, session.refresh_token);
-  return true;
+  try {
+    await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, session.access_token);
+    await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, session.refresh_token);
+    return true;
+  } catch (error) {
+    // A pair with 1 token is a broken session: the refresh token of an old
+    // session with the access token of a new one.
+    console.error("Unable to save the session tokens", error instanceof Error ? error.name : "");
+    for (const key of SERVER_KEYS) {
+      await SecureStore.deleteItemAsync(key).catch(() => undefined);
+    }
+    return false;
+  }
 }
 
 export function getAccessToken(): Promise<string | null> {

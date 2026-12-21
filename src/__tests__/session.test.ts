@@ -67,6 +67,20 @@ describe("saveSession", () => {
     expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-1");
   });
 
+  it("removes both server tokens when the 2nd write fails", async () => {
+    store.set(ACCESS_TOKEN_KEY, "old-at");
+    store.set(REFRESH_TOKEN_KEY, "old-rt");
+    jest
+      .mocked(SecureStore.setItemAsync)
+      .mockImplementationOnce(async (key: string, value: string) => void store.set(key, value))
+      .mockRejectedValueOnce(new Error("keychain busy"));
+
+    expect(await saveSession({ access_token: "at-1", refresh_token: "rt-1" })).toBe(false);
+    expect(store.has(ACCESS_TOKEN_KEY)).toBe(false);
+    expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/at-1|rt-1/);
+  });
+
   it("removes the previous session when the answer has no refresh token", async () => {
     store.set(ACCESS_TOKEN_KEY, "old-at");
     store.set(REFRESH_TOKEN_KEY, "old-rt");
@@ -173,6 +187,15 @@ describe("deleteAccount", () => {
     await calls;
 
     expect(mockPost).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends the session when the call with the new access token also gets 401", async () => {
+    mockDelete.mockRejectedValue(axiosError(401));
+    mockPost.mockResolvedValue({ data: { access_token: "at-new", refresh_token: "rt-new" } });
+
+    await expect(deleteAccount()).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockDelete).toHaveBeenCalledTimes(2);
   });
 
   it("ends the session when the refresh token is refused", async () => {

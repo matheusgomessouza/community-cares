@@ -96,7 +96,14 @@ async function withSession<T>(
     }
   }
   const freshToken = await refreshAccessToken();
-  return await call({ Authorization: `Bearer ${freshToken}` });
+  try {
+    return await call({ Authorization: `Bearer ${freshToken}` });
+  } catch (error) {
+    // A new access token that still gets 401 means that the server ended
+    // the account or the session, so the app must ask for a new sign-in.
+    if (isUnauthorized(error)) throw new SessionExpiredError();
+    throw error;
+  }
 }
 
 export async function deleteAccount(): Promise<void> {

@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Modal, StyleSheet, Text, View } from "react-native";
+import { useRef, type ReactNode } from "react";
+import { AccessibilityInfo, Modal, StyleSheet, Text, View } from "react-native";
 import { CircleAlert } from "lucide-react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
@@ -23,6 +23,13 @@ export function Dialog({
   testID,
 }: DialogProps) {
   const reduceMotion = useReducedMotion();
+  const titleRef = useRef<Text>(null);
+
+  // DESIGN.md: the screen reader starts on the title. Without this event
+  // the focus stays on the control behind the overlay.
+  function focusTitle() {
+    if (titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, "focus");
+  }
 
   return (
     <Modal
@@ -31,6 +38,7 @@ export function Dialog({
       animationType={reduceMotion ? "none" : "fade"}
       statusBarTranslucent
       onRequestClose={onRequestClose}
+      onShow={focusTitle}
     >
       <View style={styles.overlay}>
         <View
@@ -42,7 +50,7 @@ export function Dialog({
           <View style={styles.iconCircle}>
             <CircleAlert size={24} color={color.status.danger.onSubtle} />
           </View>
-          <Text style={styles.title} accessibilityRole="header">
+          <Text ref={titleRef} accessible style={styles.title} accessibilityRole="header">
             {title}
           </Text>
           <Text style={styles.body}>{body}</Text>
