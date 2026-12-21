@@ -88,12 +88,22 @@ export default function ProfileScreen() {
       Alert.alert(t("profile.deleteFailedTitle"), t("profile.deleteFailedBody"));
       return;
     }
-    // The server has no account now. A token left on the device fails its
-    // next refresh, so the app leaves even when the deletion here fails.
-    await clearSession();
     setDeleting(false);
     setConfirmDelete(false);
-    leave();
+    await clearAfterDeletion();
+  }
+
+  // The server account is gone. A token left here fails its next refresh,
+  // but the launch screen would open the map as if the user were signed in.
+  async function clearAfterDeletion() {
+    if (await clearSession()) {
+      leave();
+      return;
+    }
+    Alert.alert(t("profile.deleteClearFailedTitle"), t("profile.deleteClearFailedBody"), [
+      { text: t("common.close"), style: "cancel", onPress: leave },
+      { text: t("common.retry"), onPress: clearAfterDeletion },
+    ]);
   }
 
   return (

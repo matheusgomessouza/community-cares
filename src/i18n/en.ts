@@ -3,6 +3,7 @@ export const en = {
   "common.back": "Back",
   "common.close": "Close",
   "common.cancel": "Cancel",
+  "common.retry": "Try again",
 
   "signIn.headline": "Food near you, free of charge.",
   "signIn.body":
@@ -50,6 +51,9 @@ export const en = {
   "profile.deleteFailedBody": "Check your connection and try again.",
   "profile.sessionEndedTitle": "Sign in again",
   "profile.sessionEndedBody": "Your session ended. Sign in again to delete your account.",
+  "profile.deleteClearFailedTitle": "Account deleted",
+  "profile.deleteClearFailedBody":
+    "Your account is deleted, but this device still has its sign-in data. Try again to remove it.",
 
   "achievement.streetAngel": "Street angel",
   "achievement.guide": "Guide",

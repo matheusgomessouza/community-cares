@@ -2,7 +2,8 @@ import { createContext, useEffect, useState } from "react";
 import * as interfaces from "../interfaces";
 import * as Services from "@services/index";
 import { removeLegacyToken, saveGithubToken } from "@services/github-auth";
-import { saveSession } from "@services/session";
+import { errorName } from "@services/error-name";
+import { clearSession, saveSession } from "@services/session";
 
 const AuthenticationContext =
   createContext<interfaces.AuthenticationContextProps>(
@@ -24,7 +25,7 @@ export function AuthenticationProvider({
   // index screen also removes the old token.
   useEffect(() => {
     removeLegacyToken().catch((error) =>
-      console.error("Unable to remove the old GitHub token", error)
+      console.error("Unable to remove the old GitHub token", errorName(error))
     );
   }, []);
 
@@ -40,6 +41,14 @@ export function AuthenticationProvider({
         codeVerifier,
         adultTextVersion
       );
+      // The old server session goes first. If the app stops between the 2
+      // writes below, the device keeps a GitHub token without a session,
+      // and the launch screen removes it. It never keeps an old session
+      // beside the new GitHub token.
+      if (!(await clearSession())) {
+        setShowSignInError(true);
+        return;
+      }
       await saveGithubToken(response.data);
       if (await saveSession(response.data)) {
         setIsUserAuthenticated(true);

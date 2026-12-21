@@ -5,6 +5,7 @@ export const ptBR: Record<MessageKey, string> = {
   "common.back": "Voltar",
   "common.close": "Fechar",
   "common.cancel": "Cancelar",
+  "common.retry": "Tentar de novo",
 
   "signIn.headline": "Comida perto de você, sem custo.",
   "signIn.body":
@@ -53,6 +54,9 @@ export const ptBR: Record<MessageKey, string> = {
   "profile.deleteFailedBody": "Confira sua conexão e tente de novo.",
   "profile.sessionEndedTitle": "Entre de novo",
   "profile.sessionEndedBody": "Sua sessão terminou. Entre de novo para excluir sua conta.",
+  "profile.deleteClearFailedTitle": "Conta excluída",
+  "profile.deleteClearFailedBody":
+    "Sua conta foi excluída, mas este aparelho ainda guarda os dados de acesso. Tente de novo para removê-los.",
 
   "achievement.streetAngel": "Anjo da rua",
   "achievement.guide": "Guia",

@@ -266,6 +266,35 @@ describe("Profile screen", () => {
     expect(mockRouter.replace).toHaveBeenCalledWith("signin");
   });
 
+  it("asks to try again when the device keeps its tokens after the deletion", async () => {
+    mockDeleteAccount.mockResolvedValue(undefined);
+    mockClearSession.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { authValue } = renderWithContexts(<ProfileScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    const buttons = screen.getAllByRole("button", { name: "Delete account" });
+    await act(async () => {
+      fireEvent.press(buttons[buttons.length - 1]);
+    });
+
+    expect(alert).toHaveBeenCalledWith(
+      "Account deleted",
+      "Your account is deleted, but this device still has its sign-in data. Try again to remove it.",
+      expect.any(Array)
+    );
+    expect(authValue.setIsUserAuthenticated).not.toHaveBeenCalled();
+
+    const actions = alert.mock.calls[0][2] as { text: string; onPress: () => Promise<void> }[];
+    await act(async () => {
+      await actions.find((action) => action.text === "Try again")?.onPress();
+    });
+
+    expect(mockClearSession).toHaveBeenCalledTimes(2);
+    expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
+    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+  });
+
   it("cancels the deletion from the dialog", () => {
     renderWithContexts(<ProfileScreen />);
 

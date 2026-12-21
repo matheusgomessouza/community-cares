@@ -42,11 +42,11 @@ jest.mock("expo-secure-store", () => {
 const store: Map<string, string> = (SecureStore as unknown as { __store: Map<string, string> })
   .__store;
 
-function axiosError(status: number, secret = "") {
+function axiosError(status: number, secret = "", data?: unknown) {
   return Object.assign(new Error(`Request failed with status code ${status}`), {
     isAxiosError: true,
     config: { headers: { Authorization: `Bearer ${secret}` }, data: secret },
-    response: { status },
+    response: { status, data },
   });
 }
 
@@ -98,6 +98,17 @@ describe("clearSession", () => {
 
     expect(await clearSession()).toBe(true);
     expect(store.size).toBe(0);
+  });
+
+  it("logs the error class only when a delete fails", async () => {
+    store.set(REFRESH_TOKEN_KEY, "rt");
+    jest
+      .mocked(SecureStore.deleteItemAsync)
+      .mockRejectedValueOnce(new Error("keystore entry rt-value is locked"));
+
+    expect(await clearSession()).toBe(true);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("rt-value");
+    expect(log).toHaveBeenCalledWith("Unable to delete a session token", "Error");
   });
 
   it("reports a failure when a token stays on the device", async () => {
@@ -196,6 +207,22 @@ describe("deleteAccount", () => {
     await expect(deleteAccount()).rejects.toBeInstanceOf(SessionExpiredError);
     expect(mockPost).toHaveBeenCalledTimes(1);
     expect(mockDelete).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends the session without a refresh when the mobile account is gone", async () => {
+    mockDelete.mockRejectedValue(
+      axiosError(403, "at-old", { code: "adult_confirmation_required" })
+    );
+
+    await expect(deleteAccount()).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("keeps the session on another 403", async () => {
+    mockDelete.mockRejectedValue(axiosError(403, "at-old", { code: "forbidden" }));
+
+    await expect(deleteAccount()).rejects.not.toBeInstanceOf(SessionExpiredError);
+    expect(mockPost).not.toHaveBeenCalled();
   });
 
   it("ends the session when the refresh token is refused", async () => {

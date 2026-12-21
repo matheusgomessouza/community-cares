@@ -56,6 +56,16 @@ function isUnauthorized(error: unknown) {
   return axios.isAxiosError(error) && error.response?.status === 401;
 }
 
+// The server answers 403 with this code when the token is valid but its
+// mobile account is gone. A refresh cannot bring the account back.
+function isAccountMissing(error: unknown) {
+  return (
+    axios.isAxiosError(error) &&
+    error.response?.status === 403 &&
+    (error.response.data as { code?: unknown } | undefined)?.code === "adult_confirmation_required"
+  );
+}
+
 let refreshing: Promise<string> | null = null;
 
 // The server rotates the refresh token: a 2nd refresh with the same token
@@ -91,6 +101,7 @@ async function withSession<T>(
     try {
       return await call({ Authorization: `Bearer ${accessToken}` });
     } catch (error) {
+      if (isAccountMissing(error)) throw new SessionExpiredError();
       // The access token lives 15 minutes; any other error is real.
       if (!isUnauthorized(error)) throw error;
     }
@@ -101,7 +112,7 @@ async function withSession<T>(
   } catch (error) {
     // A new access token that still gets 401 means that the server ended
     // the account or the session, so the app must ask for a new sign-in.
-    if (isUnauthorized(error)) throw new SessionExpiredError();
+    if (isUnauthorized(error) || isAccountMissing(error)) throw new SessionExpiredError();
     throw error;
   }
 }

@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { GITHUB_TOKEN_KEY } from "./github-auth";
+import { errorName } from "./error-name";
 
 export const ACCESS_TOKEN_KEY = "cc-access-token";
 export const REFRESH_TOKEN_KEY = "cc-refresh-token";
@@ -32,7 +33,7 @@ export async function saveSession(session?: Partial<ServerSession>): Promise<boo
   } catch (error) {
     // A pair with 1 token is a broken session: the refresh token of an old
     // session with the access token of a new one.
-    console.error("Unable to save the session tokens", error instanceof Error ? error.name : "");
+    console.error("Unable to save the session tokens", errorName(error));
     for (const key of SERVER_KEYS) {
       await SecureStore.deleteItemAsync(key).catch(() => undefined);
     }
@@ -57,14 +58,14 @@ export async function clearSession(attempts = 2): Promise<boolean> {
       try {
         await SecureStore.deleteItemAsync(key);
       } catch (error) {
-        console.error("Unable to delete a session token", error);
+        console.error("Unable to delete a session token", errorName(error));
       }
     }
     try {
       const left = await Promise.all(ALL_KEYS.map((key) => SecureStore.getItemAsync(key)));
       if (left.every((value) => value === null)) return true;
     } catch (error) {
-      console.error("Unable to read the session tokens", error);
+      console.error("Unable to read the session tokens", errorName(error));
     }
   }
   return false;

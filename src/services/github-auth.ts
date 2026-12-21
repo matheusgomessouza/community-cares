@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { errorName } from "./error-name";
 import * as interfaces from "@interfaces/index";
 
 export const GITHUB_TOKEN_KEY = "github-oauth-token";
@@ -37,14 +38,14 @@ export async function deleteGithubToken(attempts = 2): Promise<boolean> {
     try {
       await SecureStore.deleteItemAsync(GITHUB_TOKEN_KEY);
     } catch (error) {
-      console.error("Unable to delete the GitHub token", error);
+      console.error("Unable to delete the GitHub token", errorName(error));
     }
     try {
       if ((await SecureStore.getItemAsync(GITHUB_TOKEN_KEY)) === null) {
         return true;
       }
     } catch (error) {
-      console.error("Unable to read the GitHub token", error);
+      console.error("Unable to read the GitHub token", errorName(error));
     }
   }
   return false;
