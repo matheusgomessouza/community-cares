@@ -34,7 +34,6 @@ export function RankingSheet({ step, profile, onStep, onChanged, onExpired }: Ra
   const stepName = step?.step ?? null;
 
   useEffect(() => {
-    if (stepName !== "nickname") return;
     setNickname(profile.nickname ?? "");
     setError(null);
   }, [stepName, profile.nickname]);

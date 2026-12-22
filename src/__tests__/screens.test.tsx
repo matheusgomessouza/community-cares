@@ -193,6 +193,7 @@ import MapScreen from "../app/map";
 import { setToastOffset, toastOffset } from "@services/toast-offset";
 import LaunchScreen from "../app/index";
 import RankingScreen from "../app/ranking";
+import { color } from "@theme/tokens";
 import { SessionExpiredError } from "@services/session";
 import {
   RankingRefusedError,
@@ -1287,6 +1288,35 @@ describe("Ranking screen", () => {
     );
   });
 
+  it("fills the row of the person and the podium circles", async () => {
+    mockGetRanking.mockResolvedValue(
+      rankingResponse(
+        {},
+        {
+          top: [
+            { position: 1, nickname: "bia.costa", points: 120 },
+            { position: 2, nickname: "ana.lima", points: 95 },
+            { position: 3, nickname: "duda.m", points: 80 },
+            { position: 4, nickname: "enzo", points: 45 },
+            { position: 5, nickname: "fabi", points: 40 },
+          ],
+          me: { position: 2, points: 95 },
+        }
+      )
+    );
+    await renderRanking();
+
+    const fill = (testID: string) =>
+      StyleSheet.flatten(screen.getByTestId(testID).props.style).backgroundColor;
+    expect(fill("ranking-row-ana.lima")).toBe(color.surface.brandTint);
+    expect(fill("ranking-row-bia.costa")).toBeUndefined();
+    expect(fill("ranking-row-bia.costa-position")).toBe(color.surface.brandTint);
+    expect(fill("ranking-row-duda.m-position")).toBe(color.surface.brandTint);
+    expect(fill("ranking-row-enzo-position")).toBe(color.surface.sunken);
+    // The own row already has the brand tint, so its podium circle is white.
+    expect(fill("ranking-row-ana.lima-position")).toBe(color.surface.raised);
+  });
+
   it("tells a person in the ranking with no points that the month has none yet", async () => {
     mockGetRanking.mockResolvedValue(
       rankingResponse({}, { me: null, top: DECEMBER_TOP.filter((entry) => entry.nickname !== "ana.lima") })
@@ -1506,6 +1536,21 @@ describe("Ranking screen", () => {
 
     expect(alert).toHaveBeenCalledWith("Could not leave the ranking", "Check your connection and try again.");
     expect(screen.getByTestId("leave-ranking")).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it("closes the dialog without an alert when the session ended during the leave", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    mockPutRankingConsent.mockRejectedValue(new SessionExpiredError());
+    await renderRanking();
+    mockGetRanking.mockRejectedValue(new SessionExpiredError());
+
+    await press(screen.getByRole("button", { name: "Leave the ranking" }));
+    await press(within(screen.getByTestId("leave-ranking")).getByRole("button", { name: "Leave the ranking" }));
+
+    expect(screen.queryByTestId("leave-ranking")).toBeNull();
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByText("Your session ended. Sign in again to see the ranking.")).toBeTruthy();
     alert.mockRestore();
   });
 

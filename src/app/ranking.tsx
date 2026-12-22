@@ -105,7 +105,7 @@ function MonthList({
         {month.top.map((entry, index) => (
           <RankingRow
             key={entry.nickname}
-            testID={`ranking-row-${entry.position}`}
+            testID={`ranking-row-${entry.nickname}`}
             position={entry.position}
             nickname={entry.nickname}
             points={entry.points}

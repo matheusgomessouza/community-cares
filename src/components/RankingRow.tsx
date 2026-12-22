@@ -30,7 +30,10 @@ export function RankingRow({
       accessible
       accessibilityLabel={t(mine ? "ranking.rowLabelYou" : "ranking.rowLabel", params)}
     >
-      <View style={[styles.position, podium && (mine ? styles.podiumMine : styles.podium)]}>
+      <View
+        testID={testID && `${testID}-position`}
+        style={[styles.position, podium && (mine ? styles.podiumMine : styles.podium)]}
+      >
         <Text style={[styles.positionText, podium && styles.podiumText]}>{position}</Text>
       </View>
       <View style={styles.name}>
