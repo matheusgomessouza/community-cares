@@ -502,6 +502,7 @@ describe("Sign-in screen", () => {
   it("replaces the sign-in with the map after the sign-in", () => {
     renderWithContexts(<SignInScreen />, { isUserAuthenticated: true });
 
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).toHaveBeenCalledWith("/map");
     expect(mockRouter.navigate).not.toHaveBeenCalled();
   });

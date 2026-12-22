@@ -8,3 +8,10 @@ export function showSignIn() {
   if (router.canDismiss()) router.dismissAll();
   router.replace("/signin");
 }
+
+// A stray screen under the sign-in, such as one from an incoming link, must
+// not stay under the map either.
+export function showMap() {
+  if (router.canDismiss()) router.dismissAll();
+  router.replace("/map");
+}
