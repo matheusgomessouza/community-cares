@@ -60,8 +60,10 @@ jest.mock("@expo/vector-icons/FontAwesome", () => {
 jest.mock("react-native-safe-area-context", () => {
   const { View } = jest.requireActual("react-native");
   return {
-    SafeAreaView: ({ children, style }: { children: ReactNode; style: unknown }) => (
-      <View style={style}>{children}</View>
+    SafeAreaView: ({ children, style, edges }: { children: ReactNode; style: unknown; edges?: string[] }) => (
+      <View style={style} testID={edges && `safe-area:${edges.join(",")}`}>
+        {children}
+      </View>
     ),
     useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }),
   };
@@ -433,6 +435,26 @@ describe("Profile screen", () => {
     expect(mockRouter.navigate).toHaveBeenCalledWith("assistant");
   });
 
+  it("cuts a long bio to 1 line with an ellipsis", async () => {
+    await renderProfile();
+
+    expect(screen.getByText("Volunteer").props.numberOfLines).toBe(1);
+  });
+
+  it("puts See all on the right and the account actions at the bottom", async () => {
+    await renderProfile();
+
+    const seeAll = screen.getByRole("button", { name: "See all" });
+    expect(StyleSheet.flatten(seeAll.props.style).alignSelf).toBe("flex-end");
+    const scroll = screen.getByTestId("profile-scroll");
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).flexGrow).toBe(1);
+    const actions = screen.getByTestId("account-actions");
+    expect(StyleSheet.flatten(actions.props.style).marginTop).toBe("auto");
+    expect(within(actions).getByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(within(actions).getByRole("button", { name: "Delete account" })).toBeTruthy();
+    expect(screen.getByTestId("safe-area:top,left,right,bottom")).toBeTruthy();
+  });
+
   it("goes back to the map under it instead of adding a new map", async () => {
     await renderProfile();
 
@@ -767,8 +789,10 @@ describe("Profile achievements", () => {
     await renderProfile();
 
     expect(screen.getByText("Could not load achievements")).toBeTruthy();
+    const retry = screen.getByRole("button", { name: "Try again" });
+    expect(StyleSheet.flatten(retry.props.style).alignSelf).toBe("flex-start");
     await act(async () => {
-      fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+      fireEvent.press(retry);
     });
 
     expect(mockGetAchievements).toHaveBeenCalledTimes(2);

@@ -91,7 +91,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
       <ScreenHeader
         title={t("profile.title")}
         onBack={() => router.dismissTo("/map")}
@@ -102,7 +102,7 @@ export default function ProfileScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView testID="profile-scroll" contentContainerStyle={styles.content}>
         <View style={styles.profileBlock}>
           <Avatar
             size={72}
@@ -112,7 +112,11 @@ export default function ProfileScreen() {
           />
           <View style={styles.profileText}>
             {!!profileData?.name && <Text style={styles.profileName}>{profileData.name}</Text>}
-            {!!profileData?.bio && <Text style={styles.profileBio}>{profileData.bio}</Text>}
+            {!!profileData?.bio && (
+              <Text style={styles.profileBio} numberOfLines={1}>
+                {profileData.bio}
+              </Text>
+            )}
             {!!profileData?.login && (
               <View style={styles.meta}>
                 <AtSign size={14} color={color.action.default} />
@@ -210,14 +214,14 @@ export default function ProfileScreen() {
             <Pressable
               onPress={() => router.navigate("achievements")}
               accessibilityRole="button"
-              style={styles.linkTarget}
+              style={[styles.linkTarget, styles.seeAll]}
             >
               <Text style={styles.link}>{t("profile.seeAll")}</Text>
             </Pressable>
           )}
         </View>
 
-        <View style={styles.accountActions}>
+        <View testID="account-actions" style={styles.accountActions}>
           <Button variant="secondary" label={t("profile.signOut")} onPress={signOut} />
           <Button
             variant="ghost"
@@ -259,7 +263,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: color.surface.canvas,
   },
+  // flexGrow lets the content fill the screen, so the account actions can
+  // sit at the bottom; a long profile still scrolls past them.
   content: {
+    flexGrow: 1,
     gap: 28,
     paddingTop: space[2],
     paddingHorizontal: space[5],
@@ -351,6 +358,7 @@ const styles = StyleSheet.create({
     color: color.text.secondary,
   },
   accountActions: {
+    marginTop: "auto",
     gap: space[2],
   },
   achievementsLoading: {
@@ -376,6 +384,9 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     minHeight: 44,
     justifyContent: "center",
+  },
+  seeAll: {
+    alignSelf: "flex-end",
   },
   link: {
     fontFamily: font.bold,
