@@ -73,6 +73,10 @@ let refreshing: { epoch: number; promise: Promise<string> } | null = null;
 // gets 401 and would end the session. Parallel 401s of 1 session share 1
 // refresh; a call of the next session never joins it.
 function refreshAccessToken(epoch: number): Promise<string> {
+  // A late 401 of the previous account stops here. It must not replace the
+  // shared refresh of the current account, or the next 401 of that account
+  // would send the same refresh token a 2nd time and get 401.
+  if (sessionEpoch() !== epoch) return Promise.reject(new SessionExpiredError());
   if (refreshing?.epoch === epoch) return refreshing.promise;
   const promise = (async () => {
     try {

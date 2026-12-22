@@ -450,6 +450,35 @@ describe("session epoch", () => {
     expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-b2");
   });
 
+  it("keeps 1 refresh for the current account when a late 401 of the previous one arrives", async () => {
+    await saveSession({ access_token: "at-a", refresh_token: "rt-a" });
+    const lateAnswerOfA = deferredPost();
+    const refreshOfB = deferredPost();
+    mockDelete.mockImplementation((_url: string, config: { headers: { Authorization: string } }) => {
+      if (config.headers.Authorization === "Bearer at-a") return lateAnswerOfA.promise;
+      if (config.headers.Authorization === "Bearer at-b2") return Promise.resolve({ status: 204 });
+      return Promise.reject(axiosError(401));
+    });
+    mockPost.mockImplementation((url: string) =>
+      url === "/auth/refresh" ? refreshOfB.promise : Promise.resolve({ status: 204 })
+    );
+
+    const callOfA = deleteAccount();
+    await tick();
+    await clearSession();
+    await saveSession({ access_token: "at-b", refresh_token: "rt-b" });
+    const firstOfB = deleteAccount();
+    await tick();
+    lateAnswerOfA.resolve(Promise.reject(axiosError(401, "at-a")));
+    await expect(callOfA).rejects.toBeInstanceOf(SessionExpiredError);
+    const secondOfB = deleteAccount();
+    await tick();
+
+    expect(mockPost.mock.calls.filter(([url]) => url === "/auth/refresh")).toHaveLength(1);
+    refreshOfB.resolve({ data: { access_token: "at-b2", refresh_token: "rt-b2" } });
+    await expect(Promise.all([firstOfB, secondOfB])).resolves.toEqual([undefined, undefined]);
+  });
+
   it("never retries an event of the previous account with the token of the next one", async () => {
     await saveSession({ access_token: "at-a", refresh_token: "rt-a" });
     const epochOfA = sessionEpoch();
