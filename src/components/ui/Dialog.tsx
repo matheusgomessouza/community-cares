@@ -11,6 +11,9 @@ interface DialogProps {
   body: string;
   onRequestClose: () => void;
   actions: ReactNode;
+  // danger for an action that destroys data; warning for one that the
+  // person can undo, such as leaving the ranking.
+  tone?: "danger" | "warning";
   testID?: string;
 }
 
@@ -20,6 +23,7 @@ export function Dialog({
   body,
   onRequestClose,
   actions,
+  tone = "danger",
   testID,
 }: DialogProps) {
   const reduceMotion = useReducedMotion();
@@ -47,8 +51,8 @@ export function Dialog({
           accessibilityViewIsModal
           accessibilityRole="alert"
         >
-          <View style={styles.iconCircle}>
-            <CircleAlert size={24} color={color.status.danger.onSubtle} />
+          <View style={[styles.iconCircle, { backgroundColor: color.status[tone].subtle }]}>
+            <CircleAlert size={24} color={color.status[tone].onSubtle} />
           </View>
           <Text ref={titleRef} accessible style={styles.title} accessibilityRole="header">
             {title}
@@ -82,7 +86,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.full,
-    backgroundColor: color.status.danger.subtle,
     justifyContent: "center",
     alignItems: "center",
   },

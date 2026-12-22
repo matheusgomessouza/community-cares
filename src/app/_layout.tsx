@@ -37,6 +37,7 @@ export default function App() {
             <Stack.Screen name="map" />
             <Stack.Screen name="profile" />
             <Stack.Screen name="achievements" />
+            <Stack.Screen name="ranking" />
             <Stack.Screen name="assistant" />
           </Stack>
           <AchievementToastHost />

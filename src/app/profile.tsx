@@ -2,19 +2,22 @@ import { useContext, useState } from "react";
 import { router } from "expo-router";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AtSign, CircleHelp, EyeOff, MapPin, Trophy, type LucideIcon } from "lucide-react-native";
+import { AtSign, CircleHelp, EyeOff, MapPin, Medal, Trophy, type LucideIcon } from "lucide-react-native";
 
 import AuthenticationContext from "@contexts/authentication";
 import { clearSession, getRefreshToken, SessionExpiredError } from "@services/session";
 import * as Services from "@services/index";
 import { Avatar } from "@components/ui/Avatar";
 import { Button } from "@components/ui/Button";
+import { LeaveRankingDialog } from "@components/LeaveRankingDialog";
 import { Dialog } from "@components/ui/Dialog";
 import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { useAchievements } from "@hooks/useAchievements";
+import { monthName, useRanking } from "@hooks/useRanking";
 import { useI18n } from "@i18n/index";
 import { appEvents } from "@services/events";
+import { openLegalDocument } from "@services/legal";
 import { showSignIn } from "@services/navigation";
 import { color, font, fontSize, radius, space } from "@theme/tokens";
 
@@ -31,10 +34,12 @@ function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
 
 export default function ProfileScreen() {
   const { setIsUserAuthenticated, profileData } = useContext(AuthenticationContext);
-  const { t, formatDate } = useI18n();
+  const { t, locale, formatDate } = useI18n();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { state: achievements, reload: reloadAchievements } = useAchievements();
+  const { state: ranking, reload: reloadRanking } = useRanking();
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   // A pending event belongs to this account; the next account on the device
   // must not send it.
@@ -221,6 +226,80 @@ export default function ProfileScreen() {
           )}
         </View>
 
+        <View testID="profile-ranking" style={styles.section}>
+          <SectionTitle Icon={Medal} title={t("profile.ranking")} />
+
+          {ranking.status === "loading" && (
+            <ActivityIndicator
+              accessibilityLabel={t("ranking.loading")}
+              color={color.action.default}
+              style={styles.achievementsLoading}
+            />
+          )}
+
+          {ranking.status === "error" && (
+            <View style={styles.achievementsNote}>
+              <Text style={styles.secondarySmall}>{t("profile.rankingLoadFailed")}</Text>
+              <Pressable onPress={reloadRanking} accessibilityRole="button" style={styles.linkTarget}>
+                <Text style={styles.link}>{t("common.retry")}</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {ranking.status === "expired" && (
+            <Text style={styles.secondarySmall}>{t("ranking.sessionEndedBody")}</Text>
+          )}
+
+          {ranking.status === "ready" && (
+            <>
+              <Text style={styles.rankingStatus}>
+                {ranking.ranking.profile.optIn && ranking.ranking.profile.nickname
+                  ? t("profile.rankingOn", {
+                      nickname: ranking.ranking.profile.nickname,
+                      points: ranking.ranking.months[0]?.me?.points ?? 0,
+                      month: monthName(t, ranking.ranking.months[0]?.month ?? ""),
+                    })
+                  : t("profile.rankingOff")}
+              </Text>
+              <View style={styles.rankingActions}>
+                {ranking.ranking.profile.optIn && (
+                  <View style={styles.leaveRanking}>
+                    <Button
+                      variant="ghost"
+                      label={t("ranking.leave")}
+                      onPress={() => setConfirmLeave(true)}
+                    />
+                  </View>
+                )}
+                <Pressable
+                  onPress={() => router.navigate("ranking")}
+                  accessibilityRole="button"
+                  style={[styles.linkTarget, styles.seeRanking]}
+                >
+                  <Text style={styles.link}>{t("profile.seeRanking")}</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+        </View>
+
+        <View testID="legal-links" style={styles.legalLinks}>
+          <Pressable
+            onPress={() => openLegalDocument(locale, "privacy")}
+            accessibilityRole="link"
+            style={styles.linkTarget}
+          >
+            <Text style={styles.link}>{t("legal.privacy")}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => openLegalDocument(locale, "terms")}
+            accessibilityRole="link"
+            style={styles.linkTarget}
+          >
+            <Text style={styles.link}>{t("legal.terms")}</Text>
+          </Pressable>
+        </View>
+
         <View testID="account-actions" style={styles.accountActions}>
           <Button variant="secondary" label={t("profile.signOut")} onPress={signOut} />
           <Button
@@ -230,6 +309,13 @@ export default function ProfileScreen() {
           />
         </View>
       </ScrollView>
+
+      <LeaveRankingDialog
+        visible={confirmLeave}
+        onClose={() => setConfirmLeave(false)}
+        onLeft={reloadRanking}
+        onExpired={reloadRanking}
+      />
 
       <Dialog
         testID="delete-account"
@@ -387,6 +473,30 @@ const styles = StyleSheet.create({
   },
   seeAll: {
     alignSelf: "flex-end",
+  },
+  rankingStatus: {
+    fontFamily: font.regular,
+    fontSize: fontSize.small,
+    lineHeight: 21,
+    color: color.text.secondary,
+  },
+  rankingActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+  },
+  // The ghost button has 14 px of inner padding; the negative margin lines
+  // its label up with the text above.
+  leaveRanking: {
+    marginLeft: -14,
+  },
+  seeRanking: {
+    marginLeft: "auto",
+  },
+  legalLinks: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: space[4],
   },
   link: {
     fontFamily: font.bold,

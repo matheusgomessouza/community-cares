@@ -84,8 +84,15 @@ jest.mock("expo-auth-session", () => ({
   makeRedirectUri: () => "community-cares://redirect",
   useAuthRequest: () => [{ codeVerifier: "verifier" }, mockAuthResponse.current, mockSignIn],
 }));
-jest.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: jest.fn() }));
+const mockOpenBrowser = jest.fn();
+jest.mock("expo-web-browser", () => ({
+  maybeCompleteAuthSession: jest.fn(),
+  openBrowserAsync: (...args: unknown[]) => mockOpenBrowser(...args),
+}));
 jest.mock("env", () => ({ env: { EXPO_PUBLIC_CLIENT_ID: "client" } }), { virtual: true });
+// The ranking screen loads the API client for its error class; the real env
+// module would fail on the missing variables.
+jest.mock("../env", () => ({ env: { EXPO_PUBLIC_API: "https://api.example.test" } }));
 
 const mockDeleteToken = jest.fn();
 jest.mock("@services/github-auth", () => ({
@@ -108,12 +115,18 @@ const mockGetLocations = jest.fn();
 const mockDeleteAccount = jest.fn();
 const mockPostLogout = jest.fn();
 const mockGetAchievements = jest.fn();
+const mockGetRanking = jest.fn();
+const mockPutNickname = jest.fn();
+const mockPutRankingConsent = jest.fn();
 jest.mock("@services/index", () => ({
   CommunityCaresService: {
     getLocations: () => mockGetLocations(),
     deleteAccount: () => mockDeleteAccount(),
     postLogout: (token: string) => mockPostLogout(token),
     getAchievements: () => mockGetAchievements(),
+    getRanking: () => mockGetRanking(),
+    putNickname: (nickname: string) => mockPutNickname(nickname),
+    putRankingConsent: (optIn: boolean) => mockPutRankingConsent(optIn),
   },
   GitHubService: { getUserData: async () => undefined },
 }));
@@ -179,7 +192,14 @@ import SignInScreen from "../app/signin";
 import MapScreen from "../app/map";
 import { setToastOffset, toastOffset } from "@services/toast-offset";
 import LaunchScreen from "../app/index";
+import RankingScreen from "../app/ranking";
 import { SessionExpiredError } from "@services/session";
+import {
+  RankingRefusedError,
+  type RankingMonth,
+  type RankingProfile,
+  type RankingResponse,
+} from "@services/community-cares";
 
 const profile: interfaces.UserDataProps = {
   name: "Ana Souza",
@@ -206,6 +226,65 @@ const ACHIEVEMENTS_RESPONSE = {
   ],
   progress: { usageDays: 2, approvedSuggestions: 0 },
 };
+
+const DECEMBER_TOP = [
+  { position: 1, nickname: "bia.costa", points: 120 },
+  { position: 2, nickname: "caio_r", points: 95 },
+  { position: 3, nickname: "duda.m", points: 80 },
+  { position: 4, nickname: "ana.lima", points: 45 },
+  { position: 4, nickname: "enzo", points: 45 },
+  { position: 6, nickname: "fabi", points: 40 },
+  { position: 7, nickname: "gabi.n", points: 35 },
+  { position: 8, nickname: "heitor", points: 30 },
+  { position: 9, nickname: "iris", points: 25 },
+  { position: 10, nickname: "joao.p", points: 20 },
+];
+
+function rankingResponse(
+  profile: Partial<RankingProfile> = {},
+  current: Partial<RankingMonth> = {},
+  previous: Partial<RankingMonth> = {}
+): RankingResponse {
+  return {
+    minimumUsers: 5,
+    profile: {
+      optIn: true,
+      nickname: "ana.lima",
+      nicknameChangeOn: null,
+      eligibleOn: "2026-01-01",
+      textVersion: "2026-12-22",
+      ...profile,
+    },
+    months: [
+      {
+        month: "2026-12",
+        available: true,
+        top: DECEMBER_TOP,
+        me: { position: 4, points: 45 },
+        ...current,
+      },
+      {
+        month: "2026-11",
+        available: true,
+        top: [
+          { position: 1, nickname: "caio_r", points: 150 },
+          { position: 2, nickname: "ana.lima", points: 60 },
+          { position: 3, nickname: "bia.costa", points: 50 },
+          { position: 4, nickname: "enzo", points: 35 },
+          { position: 5, nickname: "fabi", points: 10 },
+        ],
+        me: { position: 2, points: 60 },
+        ...previous,
+      },
+    ],
+  };
+}
+
+const OUT_OF_RANKING = rankingResponse(
+  { optIn: false, nickname: null, textVersion: null },
+  { me: null, top: DECEMBER_TOP.filter((entry) => entry.nickname !== "ana.lima") },
+  { me: null }
+);
 
 function renderWithContexts(
   ui: ReactNode,
@@ -255,6 +334,14 @@ beforeEach(() => {
   mockResetListeners.clear();
   mockGetAchievements.mockReset();
   mockGetAchievements.mockResolvedValue(ACHIEVEMENTS_RESPONSE);
+  mockGetRanking.mockReset();
+  mockGetRanking.mockResolvedValue(OUT_OF_RANKING);
+  mockPutNickname.mockReset();
+  mockPutNickname.mockResolvedValue({ nickname: "ana.lima", nicknameChangeOn: null });
+  mockPutRankingConsent.mockReset();
+  mockPutRankingConsent.mockResolvedValue(undefined);
+  mockOpenBrowser.mockReset();
+  mockOpenBrowser.mockResolvedValue({ type: "opened" });
   mockLocales.current = [{ languageCode: "en" }];
   mockPermission.current = { status: "granted", canAskAgain: true };
   mockMapProps.current = {} as MapProps;
@@ -1134,5 +1221,417 @@ describe("Achievement toast", () => {
 
     act(() => unlock([{ id: "night_owl", points: 10, public: true }]));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
+  });
+});
+
+async function renderRanking() {
+  const result = renderWithContexts(<RankingScreen />);
+  await act(async () => {});
+  return result;
+}
+
+async function press(element: Parameters<typeof fireEvent.press>[0]) {
+  await act(async () => {
+    fireEvent.press(element);
+  });
+}
+
+describe("Ranking screen", () => {
+  beforeEach(() => mockGetRanking.mockResolvedValue(rankingResponse()));
+
+  it("lists the top 10 of the month and marks the row of the person", async () => {
+    await renderRanking();
+
+    expect(screen.getByText("You are in the ranking as ana.lima")).toBeTruthy();
+    expect(screen.getByText("December 2026")).toBeTruthy();
+    const list = screen.getByTestId("ranking-list");
+    expect(within(list).getAllByLabelText(/^Position \d+, /)).toHaveLength(10);
+    expect(screen.getByLabelText("Position 4, you, ana.lima, 45 points")).toBeTruthy();
+    expect(screen.getByLabelText("Position 4, enzo, 45 points")).toBeTruthy();
+    expect(screen.getAllByText("You")).toHaveLength(1);
+    expect(screen.queryByTestId("ranking-row-mine")).toBeNull();
+    expect(screen.getByText("Only public achievements count. Points restart each month.")).toBeTruthy();
+  });
+
+  it("switches to last month", async () => {
+    await renderRanking();
+
+    await press(screen.getByRole("tab", { name: "Last month" }));
+
+    expect(screen.getByRole("tab", { name: "Last month" }).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(screen.getByText("November 2026")).toBeTruthy();
+    expect(screen.getByLabelText("Position 2, you, ana.lima, 60 points")).toBeTruthy();
+    expect(screen.queryByText("December 2026")).toBeNull();
+  });
+
+  it.each([
+    ["outside the top 10", 12],
+    ["tied with the last row but left out of the top 10", 10],
+  ])("shows the row of a person %s under the list", async (_case, position) => {
+    mockGetRanking.mockResolvedValue(
+      rankingResponse(
+        {},
+        {
+          top: DECEMBER_TOP.filter((entry) => entry.nickname !== "ana.lima"),
+          me: { position, points: 10 },
+        }
+      )
+    );
+    await renderRanking();
+
+    expect(within(screen.getByTestId("ranking-list")).queryByText("You")).toBeNull();
+    expect(screen.getByTestId("ranking-row-mine").props.accessibilityLabel).toBe(
+      `Position ${position}, you, ana.lima, 10 points`
+    );
+  });
+
+  it("tells a person in the ranking with no points that the month has none yet", async () => {
+    mockGetRanking.mockResolvedValue(
+      rankingResponse({}, { me: null, top: DECEMBER_TOP.filter((entry) => entry.nickname !== "ana.lima") })
+    );
+    await renderRanking();
+
+    expect(screen.getByText("You have no points this month yet.")).toBeTruthy();
+    expect(screen.queryByTestId("ranking-row-mine")).toBeNull();
+  });
+
+  it("shows an info alert while the month has fewer than 5 people", async () => {
+    mockGetRanking.mockResolvedValue(
+      rankingResponse({}, { available: false, top: [], me: { position: null, points: 45 } })
+    );
+    await renderRanking();
+
+    expect(screen.getByText("The ranking does not show yet")).toBeTruthy();
+    expect(screen.getByText("The ranking shows when 5 people with points join in the month.")).toBeTruthy();
+    expect(screen.queryByTestId("ranking-list")).toBeNull();
+    expect(screen.queryByTestId("ranking-row-mine")).toBeNull();
+  });
+
+  it("joins with a new nickname and the consent text of 2026-12-22, word for word", async () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    mockGetRanking.mockResolvedValue(OUT_OF_RANKING);
+    await renderRanking();
+
+    expect(screen.getByText("Participe do ranking mensal")).toBeTruthy();
+    await press(screen.getByRole("button", { name: "Participar" }));
+    const nicknameSheet = screen.getByTestId("ranking-nickname");
+    expect(within(nicknameSheet).getByText("Escolha um apelido")).toBeTruthy();
+    expect(within(nicknameSheet).getByText("O apelido aparece no ranking no lugar do seu nome.")).toBeTruthy();
+
+    fireEvent.changeText(screen.getByTestId("nickname-input"), "  ana.lima ");
+    await press(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(mockPutNickname).toHaveBeenCalledWith("ana.lima");
+    expect(mockPutRankingConsent).not.toHaveBeenCalled();
+    const consent = screen.getByTestId("ranking-consent");
+    for (const text of [
+      "Participar do ranking mensal",
+      "Ao ligar o ranking, o seu apelido, os seus pontos e a sua posição ficam visíveis para todas as pessoas com login no aplicativo Community Cares.",
+      "As conquistas de locais de ajuda continuam privadas e não contam pontos.",
+      "Você pode desligar o ranking quando quiser, no perfil. Ao desligar, você sai na hora dos rankings do mês atual e dos meses anteriores.",
+      "Guardamos a data, a hora e a versão deste texto como registro do seu consentimento.",
+      "Saiba mais na Política de Privacidade.",
+    ]) {
+      expect(within(consent).getByText(text)).toBeTruthy();
+    }
+
+    await press(within(consent).getByRole("button", { name: "Ligar o ranking" }));
+
+    expect(mockPutRankingConsent).toHaveBeenCalledWith(true);
+    expect(screen.queryByTestId("ranking-consent")).toBeNull();
+    expect(mockGetRanking.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("goes to the consent at once when the person has a nickname, and Not now sends nothing", async () => {
+    mockGetRanking.mockResolvedValue({
+      ...OUT_OF_RANKING,
+      profile: { ...OUT_OF_RANKING.profile, nickname: "ana.lima" },
+    });
+    await renderRanking();
+
+    await press(screen.getByRole("button", { name: "Join" }));
+
+    expect(screen.queryByTestId("ranking-nickname")).toBeNull();
+    await press(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByTestId("ranking-consent")).toBeNull();
+    expect(mockPutRankingConsent).not.toHaveBeenCalled();
+    expect(mockPutNickname).not.toHaveBeenCalled();
+  });
+
+  it("opens the privacy policy from the consent text", async () => {
+    mockGetRanking.mockResolvedValue({
+      ...OUT_OF_RANKING,
+      profile: { ...OUT_OF_RANKING.profile, nickname: "ana.lima" },
+    });
+    await renderRanking();
+    await press(screen.getByRole("button", { name: "Join" }));
+
+    await press(within(screen.getByTestId("ranking-consent")).getByText("Privacy Policy"));
+
+    expect(mockOpenBrowser).toHaveBeenCalledWith(
+      "https://community-cares-web.vercel.app/en/privacy",
+      expect.any(Object)
+    );
+  });
+
+  it.each([
+    ["nickname_taken", "Choose another nickname."],
+    ["nickname_not_allowed", "Choose another nickname."],
+    ["nickname_invalid", "Use 3 to 20 letters or digits, with at most 4 digits."],
+  ])("shows %s in the field and keeps the sheet", async (code, message) => {
+    mockGetRanking.mockResolvedValue(OUT_OF_RANKING);
+    mockPutNickname.mockRejectedValue(new RankingRefusedError(code, null));
+    await renderRanking();
+    await press(screen.getByRole("button", { name: "Join" }));
+
+    fireEvent.changeText(screen.getByTestId("nickname-input"), "ana.lima");
+    await press(screen.getByRole("button", { name: "Save" }));
+
+    expect(within(screen.getByTestId("ranking-nickname")).getByText(message)).toBeTruthy();
+    expect(screen.queryByTestId("ranking-consent")).toBeNull();
+    expect(mockPutRankingConsent).not.toHaveBeenCalled();
+  });
+
+  it("opens the change sheet with the field off until the change date", async () => {
+    mockGetRanking.mockResolvedValue(rankingResponse({ nicknameChangeOn: "2099-01-14" }));
+    await renderRanking();
+
+    await press(screen.getByRole("button", { name: "Change nickname" }));
+
+    const sheet = screen.getByTestId("ranking-nickname");
+    expect(within(sheet).getByText("You can change it again on 1/14/2099.")).toBeTruthy();
+    expect(screen.getByTestId("nickname-input").props.editable).toBe(false);
+    expect(screen.getByRole("button", { name: "Save" }).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
+
+  it("changes the nickname without a new consent", async () => {
+    await renderRanking();
+    await press(screen.getByRole("button", { name: "Change nickname" }));
+
+    expect(screen.getByTestId("nickname-input").props.value).toBe("ana.lima");
+    fireEvent.changeText(screen.getByTestId("nickname-input"), "ana.l");
+    await press(screen.getByRole("button", { name: "Save" }));
+
+    expect(mockPutNickname).toHaveBeenCalledWith("ana.l");
+    expect(mockPutRankingConsent).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("ranking-nickname")).toBeNull();
+    expect(screen.queryByTestId("ranking-consent")).toBeNull();
+  });
+
+  it.each([
+    ["2099-01-14", "The ranking needs a GitHub account that is 30 days old. You can join from 1/14/2099."],
+    [null, "The ranking needs a GitHub account that is 30 days old."],
+  ])("keeps Join off for an account that can join on %s", async (eligibleOn, text) => {
+    mockGetRanking.mockResolvedValue({
+      ...OUT_OF_RANKING,
+      profile: { ...OUT_OF_RANKING.profile, eligibleOn },
+    });
+    await renderRanking();
+
+    expect(screen.getByText(text)).toBeTruthy();
+    const join = screen.getByRole("button", { name: "Join" });
+    expect(join.props.accessibilityState).toMatchObject({ disabled: true });
+    await press(join);
+    expect(screen.queryByTestId("ranking-nickname")).toBeNull();
+  });
+
+  it("explains a refused opt-in of a new account and reads the ranking again", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    mockGetRanking.mockResolvedValue({
+      ...OUT_OF_RANKING,
+      profile: { ...OUT_OF_RANKING.profile, nickname: "ana.lima" },
+    });
+    mockPutRankingConsent.mockRejectedValue(
+      new RankingRefusedError("ranking_account_too_new", "2099-01-14")
+    );
+    await renderRanking();
+    await press(screen.getByRole("button", { name: "Join" }));
+
+    await press(screen.getByRole("button", { name: "Turn on the ranking" }));
+
+    expect(alert).toHaveBeenCalledWith(
+      "Could not turn on the ranking",
+      "The ranking needs a GitHub account that is 30 days old. You can join from 1/14/2099."
+    );
+    expect(screen.queryByTestId("ranking-consent")).toBeNull();
+    expect(mockGetRanking).toHaveBeenCalledTimes(2);
+    alert.mockRestore();
+  });
+
+  it("keeps the consent and warns when the opt-in fails", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    mockGetRanking.mockResolvedValue({
+      ...OUT_OF_RANKING,
+      profile: { ...OUT_OF_RANKING.profile, nickname: "ana.lima" },
+    });
+    mockPutRankingConsent.mockRejectedValue(new Error("Network Error"));
+    await renderRanking();
+    await press(screen.getByRole("button", { name: "Join" }));
+
+    await press(screen.getByRole("button", { name: "Turn on the ranking" }));
+
+    expect(alert).toHaveBeenCalledWith(
+      "Could not turn on the ranking",
+      "Check your connection and try again."
+    );
+    expect(screen.getByTestId("ranking-consent")).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it("leaves the ranking after the confirmation", async () => {
+    await renderRanking();
+
+    await press(screen.getByRole("button", { name: "Leave the ranking" }));
+    const dialog = screen.getByTestId("leave-ranking");
+    expect(within(dialog).getByText("Leave the ranking?")).toBeTruthy();
+    expect(mockPutRankingConsent).not.toHaveBeenCalled();
+    await press(within(dialog).getByRole("button", { name: "Leave the ranking" }));
+
+    expect(mockPutRankingConsent).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId("leave-ranking")).toBeNull();
+    expect(mockGetRanking).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the dialog and warns when the leave fails", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    mockPutRankingConsent.mockRejectedValue(new Error("Network Error"));
+    await renderRanking();
+
+    await press(screen.getByRole("button", { name: "Leave the ranking" }));
+    await press(within(screen.getByTestId("leave-ranking")).getByRole("button", { name: "Leave the ranking" }));
+
+    expect(alert).toHaveBeenCalledWith("Could not leave the ranking", "Check your connection and try again.");
+    expect(screen.getByTestId("leave-ranking")).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it("offers a retry when the ranking does not load", async () => {
+    mockGetRanking.mockRejectedValueOnce(new Error("Network Error"));
+    await renderRanking();
+
+    expect(screen.getByText("Could not load the ranking")).toBeTruthy();
+    await press(screen.getByRole("button", { name: "Try again" }));
+
+    expect(screen.getByText("December 2026")).toBeTruthy();
+  });
+
+  it("asks for a new sign-in when the session ended", async () => {
+    mockGetRanking.mockRejectedValue(new SessionExpiredError());
+    const { authValue } = await renderRanking();
+
+    expect(screen.getByText("Your session ended. Sign in again to see the ranking.")).toBeTruthy();
+    await press(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
+  });
+
+  it("never turns off font scaling", async () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    await renderRanking();
+
+    for (const node of screen.UNSAFE_getAllByType(Text)) {
+      expect(node.props.allowFontScaling).not.toBe(false);
+      expect(node.props.maxFontSizeMultiplier).toBeUndefined();
+    }
+  });
+});
+
+describe("Profile ranking", () => {
+  it("shows that the person is out of the ranking and opens the ranking screen", async () => {
+    await renderProfile();
+
+    expect(screen.getByText("You are not in the ranking")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Leave the ranking" })).toBeNull();
+    fireEvent.press(screen.getByRole("button", { name: "See ranking" }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith("ranking");
+  });
+
+  it("shows the nickname and the points of the month, and leaves from the profile", async () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    mockGetRanking.mockResolvedValue(rankingResponse());
+    await renderProfile();
+
+    expect(screen.getByText("Você participa como ana.lima · 45 pontos em dezembro")).toBeTruthy();
+    await press(screen.getByRole("button", { name: "Sair do ranking" }));
+    const dialog = screen.getByTestId("leave-ranking");
+    expect(within(dialog).getByText("Sair do ranking?")).toBeTruthy();
+    await press(within(dialog).getByRole("button", { name: "Sair do ranking" }));
+
+    expect(mockPutRankingConsent).toHaveBeenCalledWith(false);
+    expect(mockGetRanking).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts 0 points when the person has none in the month", async () => {
+    mockGetRanking.mockResolvedValue(rankingResponse({}, { me: null }));
+    await renderProfile();
+
+    expect(screen.getByText("You are in the ranking as ana.lima · 0 points in December")).toBeTruthy();
+  });
+
+  it("offers a retry when the ranking does not load", async () => {
+    mockGetRanking.mockRejectedValueOnce(new Error("Network Error"));
+    await renderProfile();
+
+    const section = screen.getByTestId("profile-ranking");
+    expect(within(section).getByText("Could not load the ranking")).toBeTruthy();
+    await press(within(section).getByRole("button", { name: "Try again" }));
+
+    expect(within(section).getByText("You are not in the ranking")).toBeTruthy();
+  });
+});
+
+describe("Legal links", () => {
+  it.each([
+    ["en", "Privacy Policy", "https://community-cares-web.vercel.app/en/privacy"],
+    ["en", "Terms of Use", "https://community-cares-web.vercel.app/en/terms"],
+    ["pt", "Política de Privacidade", "https://community-cares-web.vercel.app/privacy"],
+    ["pt", "Termos de Uso", "https://community-cares-web.vercel.app/terms"],
+  ])("opens the %s page %s from the profile", async (languageCode, name, url) => {
+    mockLocales.current = [{ languageCode }];
+    await renderProfile();
+
+    await press(within(screen.getByTestId("legal-links")).getByRole("link", { name }));
+
+    expect(mockOpenBrowser).toHaveBeenCalledWith(url, expect.any(Object));
+  });
+
+  it("puts the legal links above the account actions", async () => {
+    await renderProfile();
+
+    const texts = screen
+      .UNSAFE_getAllByType(Text)
+      .map((node) => node.props.children)
+      .filter((text) => text === "Terms of Use" || text === "Sign out");
+    expect(texts).toEqual(["Terms of Use", "Sign out"]);
+  });
+
+  it("opens the system browser when the in-app browser fails", async () => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    mockOpenBrowser.mockRejectedValue(new Error("No browser"));
+    await renderProfile();
+
+    await press(within(screen.getByTestId("legal-links")).getByRole("link", { name: "Terms of Use" }));
+
+    expect(openURL).toHaveBeenCalledWith("https://community-cares-web.vercel.app/en/terms");
+    openURL.mockRestore();
+  });
+
+  it("links the terms and the privacy policy under the GitHub button", async () => {
+    renderWithContexts(<SignInScreen />);
+
+    const line = screen.getByTestId("sign-in-legal");
+    expect(screen.getByText("By signing in, you accept the Terms of Use and the Privacy Policy.")).toBe(line);
+    await press(within(line).getByText("Terms of Use"));
+    await press(within(line).getByText("Privacy Policy"));
+
+    expect(mockOpenBrowser.mock.calls.map(([url]) => url)).toEqual([
+      "https://community-cares-web.vercel.app/en/terms",
+      "https://community-cares-web.vercel.app/en/privacy",
+    ]);
   });
 });

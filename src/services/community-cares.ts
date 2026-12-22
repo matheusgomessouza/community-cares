@@ -8,6 +8,7 @@ import {
   type ServerSession,
 } from "./session";
 import * as interfaces from "@interfaces/index";
+import { RANKING_TEXT_VERSION } from "@constants/legal";
 import { env } from "../env";
 
 const communityCaresServerInstance = axios.create({
@@ -230,5 +231,114 @@ export async function postEvent(event: AppEvent, epoch?: number): Promise<EventR
       console.error(`Unable to send the event /postEvent: ${error.response?.status ?? error.code}`);
     }
     throw error;
+  }
+}
+
+export interface RankingEntry {
+  position: number;
+  nickname: string;
+  points: number;
+}
+
+// me is null when the person has no public points in the month; position is
+// null while the month has fewer people than minimumUsers.
+export interface RankingMonth {
+  month: string;
+  available: boolean;
+  top: RankingEntry[];
+  me: { position: number | null; points: number } | null;
+}
+
+export interface RankingProfile {
+  optIn: boolean;
+  nickname: string | null;
+  nicknameChangeOn: string | null;
+  eligibleOn: string | null;
+  textVersion: string | null;
+}
+
+export interface RankingResponse {
+  minimumUsers: number;
+  profile: RankingProfile;
+  months: RankingMonth[];
+}
+
+export interface NicknameResponse {
+  nickname: string;
+  nicknameChangeOn: string | null;
+}
+
+// A refusal that the screen explains to the person: code is the server code
+// (nickname_taken, ranking_account_too_new...) and date the day it names.
+export class RankingRefusedError extends Error {
+  constructor(
+    readonly code: string,
+    readonly date: string | null
+  ) {
+    super(code);
+    this.name = "RankingRefusedError";
+  }
+}
+
+function refusal(error: unknown): RankingRefusedError | null {
+  if (!axios.isAxiosError(error)) return null;
+  const status = error.response?.status;
+  if (status !== 400 && status !== 409) return null;
+  const data = error.response?.data as
+    | { code?: unknown; nicknameChangeOn?: unknown; eligibleOn?: unknown }
+    | undefined;
+  if (typeof data?.code !== "string") return null;
+  const date = [data.nicknameChangeOn, data.eligibleOn].find(
+    (value): value is string => typeof value === "string"
+  );
+  return new RankingRefusedError(data.code, date ?? null);
+}
+
+// The axios error holds the request body with the nickname, and ADR-002 keeps
+// nicknames out of the logs, so only the status reaches the log.
+function rankingFailure(operation: string, error: unknown): unknown {
+  const refused = refusal(error);
+  if (refused) return refused;
+  if (axios.isAxiosError(error)) {
+    console.error(`Unable to ${operation}: ${error.response?.status ?? error.code}`);
+  }
+  return error;
+}
+
+export async function getRanking(): Promise<RankingResponse> {
+  try {
+    const response = await withSession((headers) =>
+      communityCaresServerInstance.get<RankingResponse>("/me/ranking", { headers })
+    );
+    return response.data;
+  } catch (error) {
+    throw rankingFailure("read the ranking /getRanking", error);
+  }
+}
+
+export async function putNickname(nickname: string): Promise<NicknameResponse> {
+  try {
+    const response = await withSession((headers) =>
+      communityCaresServerInstance.put<NicknameResponse>("/me/nickname", { nickname }, { headers })
+    );
+    return response.data;
+  } catch (error) {
+    throw rankingFailure("save the nickname /putNickname", error);
+  }
+}
+
+// An opt-in names the consent text that the sheet showed. The opt-out sends
+// the same version, and the server accepts an opt-out with any version.
+export async function putRankingConsent(optIn: boolean): Promise<void> {
+  try {
+    await withSession((headers) =>
+      communityCaresServerInstance.put(
+        "/me/ranking/consent",
+        { opt_in: optIn, text_version: RANKING_TEXT_VERSION },
+        { headers }
+      )
+    );
+  } catch (error) {
+    throw rankingFailure("save the ranking choice /putRankingConsent", error);
   }
 }
