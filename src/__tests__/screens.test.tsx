@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AccessibilityInfo, Alert, AppState, Linking, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo, Alert, AppState, Linking, Platform, StyleSheet, Text } from "react-native";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import AuthenticationContext from "@contexts/authentication";
@@ -139,6 +139,7 @@ interface MapProps {
   markers: Array<{ id: string }>;
   properties: Record<string, unknown>;
   onMarkerClick: (marker: { id?: string }) => void;
+  onMapLoaded?: () => void;
 }
 const mockMapProps = { current: {} as MapProps };
 const mockSetCameraPosition = jest.fn();
@@ -644,6 +645,31 @@ describe("Map screen", () => {
 
     expect(mockSetCameraPosition).toHaveBeenCalledTimes(1);
     expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("holds the first camera move on Android until the Google map loads", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    try {
+      await renderMap();
+
+      await act(async () =>
+        mockPositionListener.current?.({ coords: { latitude: -26.9, longitude: -49.07 } })
+      );
+      expect(mockSetCameraPosition).not.toHaveBeenCalled();
+
+      act(() => mockMapProps.current.onMapLoaded?.());
+      expect(mockSetCameraPosition).toHaveBeenCalledTimes(1);
+      expect(mockSetCameraPosition).toHaveBeenCalledWith(
+        expect.objectContaining({ coordinates: { latitude: -26.9, longitude: -49.07 }, zoom: 13 })
+      );
+
+      fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+      expect(mockSetCameraPosition).toHaveBeenCalledTimes(2);
+      act(() => mockMapProps.current.onMapLoaded?.());
+      expect(mockSetCameraPosition).toHaveBeenCalledTimes(2);
+    } finally {
+      os.restore();
+    }
   });
 
   it("opens the profile from the top bar", async () => {

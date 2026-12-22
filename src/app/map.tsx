@@ -94,8 +94,17 @@ export default function MapScreen() {
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const mounted = useRef(true);
   const startRequest = useRef<Promise<boolean> | null>(null);
+  const mapLoaded = useRef(Platform.OS !== "android");
+  const pendingCamera = useRef<[number, number, number] | null>(null);
 
   function moveCamera(latitude: number, longitude: number, zoom = FOCUS_ZOOM) {
+    // The Google map has no camera until it loads, and expo-maps drops the
+    // promise of its camera call. A move before the load ends as an uncaught
+    // "cameraState has not been initialized", so the last move waits for it.
+    if (!mapLoaded.current) {
+      pendingCamera.current = [latitude, longitude, zoom];
+      return;
+    }
     const camera = { coordinates: { latitude, longitude }, zoom };
     const move: unknown =
       Platform.OS === "android"
@@ -108,6 +117,13 @@ export default function MapScreen() {
     // or a map gesture cancels the running animation, and that promise then
     // rejects with "Animation cancelled". The newer move wins; nothing to undo.
     Promise.resolve(move).catch(() => undefined);
+  }
+
+  function onMapLoaded() {
+    mapLoaded.current = true;
+    const pending = pendingCamera.current;
+    pendingCamera.current = null;
+    if (pending) moveCamera(...pending);
   }
 
   // Mount and the locate button can both ask before the first GPS fix. One
@@ -310,6 +326,7 @@ export default function MapScreen() {
           uiSettings={{ ...mapUiSettings, zoomControlsEnabled: false, mapToolbarEnabled: false }}
           onMarkerClick={onMarkerClick}
           onMapClick={() => setSelectedId(null)}
+          onMapLoaded={onMapLoaded}
         />
       ) : (
         <AppleMaps.View
