@@ -18,6 +18,7 @@ import { useI18n } from "@i18n/index";
 import { color, font, fontSize, neutral, radius, shadow, space } from "@theme/tokens";
 import { env } from "env";
 import { ADULT_TEXT_VERSION } from "@constants/legal";
+import { openLegalDocument } from "@services/legal";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -47,7 +48,7 @@ export default function SignInScreen() {
     },
     discovery
   );
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // ADR-002: the whole app is for adults. The person confirms before each
   // sign-in, and the server stores the date and the text version.
   const [adultConfirmed, setAdultConfirmed] = useState(false);
@@ -104,6 +105,25 @@ export default function SignInScreen() {
           leading={<FontAwesome name="github" size={20} color={neutral[900]} />}
           onPress={() => signInWithGithub()}
         />
+        <Text testID="sign-in-legal" style={styles.legal}>
+          {t("signIn.legalPrefix")}
+          <Text
+            style={styles.legalLink}
+            accessibilityRole="link"
+            onPress={() => openLegalDocument(locale, "terms")}
+          >
+            {t("legal.terms")}
+          </Text>
+          {t("signIn.legalAnd")}
+          <Text
+            style={styles.legalLink}
+            accessibilityRole="link"
+            onPress={() => openLegalDocument(locale, "privacy")}
+          >
+            {t("legal.privacy")}
+          </Text>
+          {t("signIn.legalSuffix")}
+        </Text>
       </SafeAreaView>
 
       <Dialog
@@ -164,5 +184,19 @@ const styles = StyleSheet.create({
     fontFamily: font.bold,
     fontSize: fontSize.h3,
     color: color.text.primary,
+  },
+  legal: {
+    fontFamily: font.regular,
+    fontSize: fontSize.caption,
+    lineHeight: 18,
+    color: color.text.secondary,
+    textAlign: "center",
+  },
+  // An inline link inside a sentence is exempt from the 44 px target
+  // (WCAG 2.5.8), so the line keeps its text size.
+  legalLink: {
+    fontFamily: font.bold,
+    color: color.action.default,
+    textDecorationLine: "underline",
   },
 });

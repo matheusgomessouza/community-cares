@@ -13,14 +13,19 @@ import { GITHUB_TOKEN_KEY } from "@services/github-auth";
 import {
   deleteAccount,
   getAchievements,
+  getRanking,
   postAuthenticateUser,
   postEvent,
   postLogout,
+  putNickname,
+  putRankingConsent,
+  RankingRefusedError,
 } from "@services/community-cares";
 
 const mockPost = jest.fn();
 const mockDelete = jest.fn();
 const mockGet = jest.fn();
+const mockPut = jest.fn();
 
 jest.mock("axios", () => {
   const actual = jest.requireActual("axios");
@@ -30,6 +35,7 @@ jest.mock("axios", () => {
       get: (...args: unknown[]) => mockGet(...args),
       post: (...args: unknown[]) => mockPost(...args),
       delete: (...args: unknown[]) => mockDelete(...args),
+      put: (...args: unknown[]) => mockPut(...args),
     }),
   };
 });
@@ -508,5 +514,102 @@ describe("session epoch", () => {
       SessionExpiredError
     );
     expect(mockPost).not.toHaveBeenCalled();
+  });
+});
+
+describe("ranking calls", () => {
+  beforeEach(() => {
+    store.set(ACCESS_TOKEN_KEY, "at-1");
+    store.set(REFRESH_TOKEN_KEY, "rt-1");
+  });
+
+  it("reads the ranking with the access token", async () => {
+    const ranking = { minimumUsers: 5, profile: {}, months: [] };
+    mockGet.mockResolvedValue({ data: ranking });
+
+    await expect(getRanking()).resolves.toBe(ranking);
+    expect(mockGet).toHaveBeenCalledWith("/me/ranking", {
+      headers: { Authorization: "Bearer at-1" },
+    });
+  });
+
+  it("sends the nickname", async () => {
+    mockPut.mockResolvedValue({ data: { nickname: "ana.lima", nicknameChangeOn: null } });
+
+    await expect(putNickname("ana.lima")).resolves.toEqual({
+      nickname: "ana.lima",
+      nicknameChangeOn: null,
+    });
+    expect(mockPut).toHaveBeenCalledWith(
+      "/me/nickname",
+      { nickname: "ana.lima" },
+      { headers: { Authorization: "Bearer at-1" } }
+    );
+  });
+
+  it("names the consent text of 2026-12-22 on the opt-in and on the opt-out", async () => {
+    mockPut.mockResolvedValue({ data: {} });
+
+    await putRankingConsent(true);
+    await putRankingConsent(false);
+
+    expect(mockPut).toHaveBeenNthCalledWith(
+      1,
+      "/me/ranking/consent",
+      { opt_in: true, text_version: "2026-12-22" },
+      { headers: { Authorization: "Bearer at-1" } }
+    );
+    expect(mockPut).toHaveBeenNthCalledWith(
+      2,
+      "/me/ranking/consent",
+      { opt_in: false, text_version: "2026-12-22" },
+      { headers: { Authorization: "Bearer at-1" } }
+    );
+  });
+
+  it.each([
+    [409, { code: "nickname_taken" }, "nickname_taken", null],
+    [400, { code: "nickname_invalid" }, "nickname_invalid", null],
+    [
+      409,
+      { code: "nickname_change_too_soon", nicknameChangeOn: "2027-01-14" },
+      "nickname_change_too_soon",
+      "2027-01-14",
+    ],
+  ])("turns a %i answer into a refusal with its code and date", async (status, data, code, date) => {
+    mockPut.mockRejectedValue(axiosError(status, "", data));
+
+    const failure = await putNickname("ana.lima").catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(RankingRefusedError);
+    expect(failure).toMatchObject({ code, date });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("gives the day of a refused opt-in of a new account", async () => {
+    mockPut.mockRejectedValue(
+      axiosError(409, "", { code: "ranking_account_too_new", eligibleOn: "2027-01-14" })
+    );
+
+    await expect(putRankingConsent(true)).rejects.toMatchObject({
+      code: "ranking_account_too_new",
+      date: "2027-01-14",
+    });
+  });
+
+  it("keeps any other failure and logs the status without the nickname (ADR-002)", async () => {
+    const failure = axiosError(500, "secret.nick");
+    mockPut.mockRejectedValue(failure);
+
+    await expect(putNickname("secret.nick")).rejects.toBe(failure);
+    expect(log).toHaveBeenCalledWith("Unable to save the nickname /putNickname: 500");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret.nick");
+  });
+
+  it("does not treat a 409 without a code as a refusal", async () => {
+    const failure = axiosError(409, "", {});
+    mockPut.mockRejectedValue(failure);
+
+    await expect(putRankingConsent(true)).rejects.toBe(failure);
   });
 });

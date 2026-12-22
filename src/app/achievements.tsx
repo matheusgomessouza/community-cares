@@ -1,39 +1,20 @@
-import { useContext } from "react";
 import { router } from "expo-router";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CircleAlert, LogIn, Trophy } from "lucide-react-native";
 
-import AuthenticationContext from "@contexts/authentication";
 import { AchievementRow } from "@components/AchievementRow";
 import { InlineAlert } from "@components/ui/InlineAlert";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { useAchievements } from "@hooks/useAchievements";
+import { useSignInAgain } from "@hooks/useSignInAgain";
 import { useI18n } from "@i18n/index";
-import { appEvents } from "@services/events";
-import { showSignIn } from "@services/navigation";
-import { clearSession } from "@services/session";
 import { color, font, fontSize, radius, space } from "@theme/tokens";
 
 export default function AchievementsScreen() {
-  const { setIsUserAuthenticated } = useContext(AuthenticationContext);
   const { t } = useI18n();
   const { state, reload } = useAchievements();
-
-  // The launch screen opens the map while a refresh token is on the device,
-  // so the app leaves only after the tokens are gone.
-  async function signInAgain() {
-    appEvents.clear();
-    if (!(await clearSession())) {
-      Alert.alert(t("achievements.clearFailedTitle"), t("achievements.clearFailedBody"), [
-        { text: t("common.close"), style: "cancel" },
-        { text: t("common.retry"), onPress: signInAgain },
-      ]);
-      return;
-    }
-    setIsUserAuthenticated(false);
-    showSignIn();
-  }
+  const signInAgain = useSignInAgain();
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
