@@ -435,6 +435,12 @@ describe("Profile screen", () => {
     expect(mockRouter.navigate).toHaveBeenCalledWith("assistant");
   });
 
+  it("cuts a long bio to 1 line with an ellipsis", async () => {
+    await renderProfile();
+
+    expect(screen.getByText("Volunteer").props.numberOfLines).toBe(1);
+  });
+
   it("puts See all on the right and the account actions at the bottom", async () => {
     await renderProfile();
 

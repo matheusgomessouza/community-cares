@@ -112,7 +112,11 @@ export default function ProfileScreen() {
           />
           <View style={styles.profileText}>
             {!!profileData?.name && <Text style={styles.profileName}>{profileData.name}</Text>}
-            {!!profileData?.bio && <Text style={styles.profileBio}>{profileData.bio}</Text>}
+            {!!profileData?.bio && (
+              <Text style={styles.profileBio} numberOfLines={1}>
+                {profileData.bio}
+              </Text>
+            )}
             {!!profileData?.login && (
               <View style={styles.meta}>
                 <AtSign size={14} color={color.action.default} />
