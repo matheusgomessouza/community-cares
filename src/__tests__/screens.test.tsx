@@ -831,6 +831,23 @@ function unlock(achievements: unknown[]) {
 }
 
 describe("Profile achievements", () => {
+  it("shows a skeleton in place of the cards while the achievements load", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    mockGetAchievements.mockReturnValue(new Promise((done) => (resolve = done)));
+    await renderProfile();
+
+    const skeleton = screen.getByRole("progressbar", { name: "Loading achievements…" });
+    expect(skeleton.props.testID).toBe("profile-achievements-skeleton");
+    expect(skeleton.props.accessibilityState).toEqual({ busy: true });
+    expect(screen.queryAllByTestId(/^profile-achievement-/)).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "See all" })).toBeNull();
+
+    await act(async () => resolve(ACHIEVEMENTS_RESPONSE));
+
+    expect(screen.queryByTestId("profile-achievements-skeleton")).toBeNull();
+    expect(screen.getAllByTestId(/^profile-achievement-/)).toHaveLength(3);
+  });
+
   it("shows the unlocked achievements from the server, newest first", async () => {
     await renderProfile();
 
@@ -1604,6 +1621,22 @@ describe("Ranking screen", () => {
 });
 
 describe("Profile ranking", () => {
+  it("shows a skeleton in place of the status while the ranking loads", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    mockGetRanking.mockReturnValue(new Promise((done) => (resolve = done)));
+    await renderProfile();
+
+    const skeleton = screen.getByRole("progressbar", { name: "Loading the ranking…" });
+    expect(skeleton.props.testID).toBe("profile-ranking-skeleton");
+    expect(skeleton.props.accessibilityState).toEqual({ busy: true });
+    expect(screen.queryByRole("button", { name: "See ranking" })).toBeNull();
+
+    await act(async () => resolve(OUT_OF_RANKING));
+
+    expect(screen.queryByTestId("profile-ranking-skeleton")).toBeNull();
+    expect(screen.getByText("You are not in the ranking")).toBeTruthy();
+  });
+
   it("shows that the person is out of the ranking and opens the ranking screen", async () => {
     await renderProfile();
 
