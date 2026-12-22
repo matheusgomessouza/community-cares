@@ -1267,6 +1267,17 @@ describe("Ranking screen", () => {
     expect(screen.queryByText("December 2026")).toBeNull();
   });
 
+  it("gives each month option a touch target of 44 px", async () => {
+    await renderRanking();
+
+    const track = StyleSheet.flatten(screen.getByTestId("ranking-month").props.style);
+    for (const name of ["This month", "Last month"]) {
+      const { hitSlop } = screen.getByRole("tab", { name }).props;
+      const optionHeight = track.minHeight - 2 * track.padding;
+      expect(optionHeight + hitSlop.top + hitSlop.bottom).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   it.each([
     ["outside the top 10", 12],
     ["tied with the last row but left out of the top 10", 10],
