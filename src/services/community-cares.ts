@@ -2,7 +2,8 @@ import axios from "axios";
 import {
   getAccessToken,
   getRefreshToken,
-  saveSession,
+  saveRefreshedSession,
+  sessionEpoch,
   SessionExpiredError,
   type ServerSession,
 } from "./session";
@@ -66,15 +67,17 @@ function isAccountMissing(error: unknown) {
   );
 }
 
-let refreshing: Promise<string> | null = null;
+let refreshing: { epoch: number; promise: Promise<string> } | null = null;
 
 // The server rotates the refresh token: a 2nd refresh with the same token
-// gets 401 and would end the session. Parallel 401s share 1 refresh.
-function refreshAccessToken(): Promise<string> {
-  refreshing ??= (async () => {
+// gets 401 and would end the session. Parallel 401s of 1 session share 1
+// refresh; a call of the next session never joins it.
+function refreshAccessToken(epoch: number): Promise<string> {
+  if (refreshing?.epoch === epoch) return refreshing.promise;
+  const promise = (async () => {
     try {
       const refreshToken = await getRefreshToken();
-      if (!refreshToken) throw new SessionExpiredError();
+      if (!refreshToken || sessionEpoch() !== epoch) throw new SessionExpiredError();
       let response;
       try {
         response = await communityCaresServerInstance.post<ServerSession>("/auth/refresh", {
@@ -84,19 +87,32 @@ function refreshAccessToken(): Promise<string> {
         if (isUnauthorized(error)) throw new SessionExpiredError();
         throw error;
       }
-      if (!(await saveSession(response.data))) throw new SessionExpiredError();
+      const saved = await saveRefreshedSession(epoch, refreshToken, response.data);
+      if (!saved || sessionEpoch() !== epoch) {
+        // A sign-out or a new sign-in came while the refresh ran. The server
+        // already rotated the pair, and only this answer holds the new
+        // refresh token, so the app revokes it instead of keeping a live
+        // session that nobody can end.
+        if (response.data?.refresh_token) postLogout(response.data.refresh_token);
+        throw new SessionExpiredError();
+      }
       return response.data.access_token;
     } finally {
-      refreshing = null;
+      if (refreshing?.promise === promise) refreshing = null;
     }
   })();
-  return refreshing;
+  refreshing = { epoch, promise };
+  return promise;
 }
 
+// The epoch defaults to the session of the moment of the call. The event
+// queue passes the epoch of the moment of the user action instead.
 async function withSession<T>(
-  call: (headers: { Authorization: string }) => Promise<T>
+  call: (headers: { Authorization: string }) => Promise<T>,
+  epoch: number = sessionEpoch()
 ): Promise<T> {
   const accessToken = await getAccessToken();
+  if (sessionEpoch() !== epoch) throw new SessionExpiredError();
   if (accessToken) {
     try {
       return await call({ Authorization: `Bearer ${accessToken}` });
@@ -106,7 +122,8 @@ async function withSession<T>(
       if (!isUnauthorized(error)) throw error;
     }
   }
-  const freshToken = await refreshAccessToken();
+  const freshToken = await refreshAccessToken(epoch);
+  if (sessionEpoch() !== epoch) throw new SessionExpiredError();
   try {
     return await call({ Authorization: `Bearer ${freshToken}` });
   } catch (error) {
@@ -193,13 +210,15 @@ const EVENT_TIMEOUT_MS = 90_000;
 
 // The log keeps only the status: the body has the place id, and an aid place
 // tells who looks for food, shelter or health care.
-export async function postEvent(event: AppEvent): Promise<EventResponse> {
+export async function postEvent(event: AppEvent, epoch?: number): Promise<EventResponse> {
   try {
-    const response = await withSession((headers) =>
-      communityCaresServerInstance.post<EventResponse>("/me/events", event, {
-        headers,
-        timeout: EVENT_TIMEOUT_MS,
-      })
+    const response = await withSession(
+      (headers) =>
+        communityCaresServerInstance.post<EventResponse>("/me/events", event, {
+          headers,
+          timeout: EVENT_TIMEOUT_MS,
+        }),
+      epoch
     );
     return response.data;
   } catch (error) {

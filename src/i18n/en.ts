@@ -105,6 +105,8 @@ export const en = {
   "achievements.loadFailedBody": "Check your connection and try again.",
   "achievements.sessionEndedBody": "Your session ended. Sign in again to see your achievements.",
   "achievements.signIn": "Sign in",
+  "achievements.clearFailedTitle": "Could not sign out",
+  "achievements.clearFailedBody": "This device still has the sign-in data. Try again.",
   "achievements.empty": "No achievements yet. Use the map to unlock the first one.",
   "profile.seeAll": "See all",
 

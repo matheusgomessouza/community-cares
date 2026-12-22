@@ -108,6 +108,8 @@ export const ptBR: Record<MessageKey, string> = {
   "achievements.loadFailedBody": "Confira sua conexão e tente de novo.",
   "achievements.sessionEndedBody": "Sua sessão terminou. Entre de novo para ver suas conquistas.",
   "achievements.signIn": "Entrar",
+  "achievements.clearFailedTitle": "Não foi possível sair",
+  "achievements.clearFailedBody": "Este aparelho ainda guarda os dados de acesso. Tente de novo.",
   "achievements.empty": "Nenhuma conquista ainda. Use o mapa para desbloquear a primeira.",
   "profile.seeAll": "Ver todas",
 

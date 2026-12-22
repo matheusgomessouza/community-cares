@@ -31,21 +31,21 @@ function deferred<T>() {
 const ok = (unlocked: EventResponse["unlocked"] = []): EventResponse => ({ counted: true, unlocked });
 
 function setup(day = new Date("2026-12-21T13:00:00Z")) {
-  const send = jest.fn<Promise<EventResponse>, [AppEvent]>(async () => ok());
+  const send = jest.fn<Promise<EventResponse>, [AppEvent, number]>(async () => ok());
   const timers: Array<{ run: () => void; delay: number; cancelled: boolean }> = [];
-  const clock = { now: day };
-  const queue = createEventQueue(
-    send,
-    (run, delay) => {
+  const clock = { now: day, epoch: 1 };
+  const queue = createEventQueue(send, {
+    schedule: (run, delay) => {
       const timer = { run, delay, cancelled: false };
       timers.push(timer);
       return timer;
     },
-    (handle) => {
+    cancel: (handle) => {
       (handle as { cancelled: boolean }).cancelled = true;
     },
-    () => clock.now
-  );
+    now: () => clock.now,
+    epoch: () => clock.epoch,
+  });
   async function fireNextTimer() {
     const timer = timers.shift();
     if (!timer || timer.cancelled) throw new Error("no timer waits");
@@ -303,5 +303,48 @@ describe("createEventQueue", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("placeId");
     expect(JSON.stringify(warn.mock.calls)).not.toContain("21");
     warn.mockRestore();
+  });
+});
+
+describe("createEventQueue and the session", () => {
+  it("sends each event with the session of the user action", async () => {
+    const { send, queue, clock } = setup();
+    const first = deferred<EventResponse>();
+    send.mockReturnValueOnce(first.promise);
+
+    queue.track({ type: "app_opened" });
+    clock.epoch = 2;
+    queue.track({ type: "filter_used" });
+    first.resolve(ok());
+    await flush();
+
+    expect(send.mock.calls.map(([event, epoch]) => [event.type, epoch])).toEqual([
+      ["app_opened", 1],
+      ["filter_used", 2],
+    ]);
+  });
+
+  it("keeps the session of a retried event", async () => {
+    const { send, queue, clock, fireNextTimer } = setup();
+    send.mockRejectedValueOnce(networkError());
+
+    queue.track({ type: "place_opened", placeId: 3 });
+    await flush();
+    clock.epoch = 2;
+    await fireNextTimer();
+
+    expect(send.mock.calls.map(([, epoch]) => epoch)).toEqual([1, 1]);
+  });
+
+  it("tells the reset listeners on clear", () => {
+    const { queue } = setup();
+    const listener = jest.fn();
+    const stop = queue.onReset(listener);
+
+    queue.clear();
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+    queue.clear();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

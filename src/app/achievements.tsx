@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { router } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CircleAlert, LogIn, Trophy } from "lucide-react-native";
 
@@ -19,9 +19,17 @@ export default function AchievementsScreen() {
   const { t } = useI18n();
   const { state, reload } = useAchievements();
 
+  // The launch screen opens the map while a refresh token is on the device,
+  // so the app leaves only after the tokens are gone.
   async function signInAgain() {
     appEvents.clear();
-    await clearSession();
+    if (!(await clearSession())) {
+      Alert.alert(t("achievements.clearFailedTitle"), t("achievements.clearFailedBody"), [
+        { text: t("common.close"), style: "cancel" },
+        { text: t("common.retry"), onPress: signInAgain },
+      ]);
+      return;
+    }
     setIsUserAuthenticated(false);
     router.replace("signin");
   }

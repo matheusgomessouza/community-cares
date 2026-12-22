@@ -20,16 +20,19 @@ export function AchievementToastHost() {
   const [queue, setQueue] = useState<UnlockedAchievement[]>([]);
   const opacity = useRef(new Animated.Value(0)).current;
 
-  useEffect(
-    () =>
-      appEvents.onUnlock((unlocked) =>
-        setQueue((current) => [
-          ...current,
-          ...unlocked.filter((achievement) => isAchievementId(achievement.id)),
-        ])
-      ),
-    []
-  );
+  useEffect(() => {
+    const stopUnlock = appEvents.onUnlock((unlocked) =>
+      setQueue((current) => [
+        ...current,
+        ...unlocked.filter((achievement) => isAchievementId(achievement.id)),
+      ])
+    );
+    const stopReset = appEvents.onReset(() => setQueue([]));
+    return () => {
+      stopUnlock();
+      stopReset();
+    };
+  }, []);
 
   const shown = queue[0];
   const look = shown && isAchievementId(shown.id) ? ACHIEVEMENT_LOOK[shown.id] : undefined;

@@ -1,7 +1,7 @@
 import axios from "axios";
 
 import type { AppEvent, EventResponse, UnlockedAchievement } from "./community-cares";
-import { SessionExpiredError } from "./session";
+import { sessionEpoch, SessionExpiredError } from "./session";
 
 // The waits cover a server that sleeps: Render takes about 1 minute to wake,
 // and a 502 or a timeout during the wake is not a refused event.
@@ -12,10 +12,20 @@ export const RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
 // id on the disk would tell who looks for aid.
 export const MAX_PENDING = 20;
 
-type Send = (event: AppEvent) => Promise<EventResponse>;
-type Schedule = (run: () => void, delay: number) => unknown;
-type Cancel = (handle: unknown) => void;
-type UnlockListener = (unlocked: UnlockedAchievement[]) => void;
+type Send = (event: AppEvent, epoch: number) => Promise<EventResponse>;
+type Listener<T extends unknown[]> = (...args: T) => void;
+
+interface QueueOptions {
+  schedule?: (run: () => void, delay: number) => unknown;
+  cancel?: (handle: unknown) => void;
+  now?: () => Date;
+  epoch?: () => number;
+}
+
+interface PendingEvent {
+  event: AppEvent;
+  epoch: number;
+}
 
 function isRetryable(error: unknown) {
   if (!axios.isAxiosError(error)) return false;
@@ -34,13 +44,14 @@ export function brazilDay(now: Date) {
   return new Date(now.getTime() - BRAZIL_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-export function createEventQueue(
-  send: Send,
-  schedule: Schedule = (run, delay) => setTimeout(run, delay),
-  cancel: Cancel = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-  now: () => Date = () => new Date()
-) {
-  let pending: AppEvent[] = [];
+export function createEventQueue(send: Send, options: QueueOptions = {}) {
+  const schedule = options.schedule ?? ((run, delay) => setTimeout(run, delay));
+  const cancel =
+    options.cancel ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+  const now = options.now ?? (() => new Date());
+  const currentEpoch = options.epoch ?? sessionEpoch;
+
+  let pending: PendingEvent[] = [];
   // The server ignores a repeat, so the app does not send it. A key goes in
   // only after the server answered, so a dropped event can come back.
   let sent = new Set<string>();
@@ -50,7 +61,8 @@ export function createEventQueue(
   // A sign-out raises the generation. An answer that arrives later belongs to
   // the previous account and must not show its toast.
   let generation = 0;
-  const listeners = new Set<UnlockListener>();
+  const unlockListeners = new Set<Listener<[UnlockedAchievement[]]>>();
+  const resetListeners = new Set<Listener<[]>>();
 
   function onceKey(event: AppEvent) {
     if (event.type === "app_opened") return `app_opened:${brazilDay(now())}`;
@@ -65,12 +77,14 @@ export function createEventQueue(
   function track(event: AppEvent) {
     const key = onceKey(event);
     if (key && sent.has(key)) return;
-    if (pending.some((item) => sameEvent(item, event))) return;
+    if (pending.some((item) => sameEvent(item.event, event))) return;
     if (pending.length >= MAX_PENDING) {
       console.warn(`The event queue is full: ${MAX_PENDING} events wait for the server`);
       return;
     }
-    pending.push(event);
+    // The event keeps the session of the user action. If another account
+    // signs in before the send, the request stops instead of using its token.
+    pending.push({ event, epoch: currentEpoch() });
     void run();
   }
 
@@ -80,10 +94,10 @@ export function createEventQueue(
     const current = generation;
     try {
       while (pending.length > 0 && current === generation) {
-        const event = pending[0];
+        const { event, epoch } = pending[0];
         let response: EventResponse;
         try {
-          response = await send(event);
+          response = await send(event, epoch);
         } catch (error) {
           if (current !== generation) return;
           if (error instanceof SessionExpiredError) {
@@ -119,7 +133,7 @@ export function createEventQueue(
         const key = onceKey(event);
         if (key) sent.add(key);
         if (response.unlocked?.length) {
-          for (const listener of listeners) listener(response.unlocked);
+          for (const listener of unlockListeners) listener(response.unlocked);
         }
       }
     } finally {
@@ -135,14 +149,24 @@ export function createEventQueue(
     running = false;
     if (retryHandle !== null) cancel(retryHandle);
     retryHandle = null;
+    for (const listener of resetListeners) listener();
   }
 
-  function onUnlock(listener: UnlockListener) {
-    listeners.add(listener);
+  function onUnlock(listener: Listener<[UnlockedAchievement[]]>) {
+    unlockListeners.add(listener);
     return () => {
-      listeners.delete(listener);
+      unlockListeners.delete(listener);
     };
   }
 
-  return { track, clear, onUnlock, pendingCount: () => pending.length };
+  // The toast listens here: an unlock of the previous account must not stay
+  // on the screen after a sign-out.
+  function onReset(listener: Listener<[]>) {
+    resetListeners.add(listener);
+    return () => {
+      resetListeners.delete(listener);
+    };
+  }
+
+  return { track, clear, onUnlock, onReset, pendingCount: () => pending.length };
 }

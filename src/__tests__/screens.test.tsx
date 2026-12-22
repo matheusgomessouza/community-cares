@@ -93,6 +93,7 @@ jest.mock("@services/index", () => ({
 const mockTrack = jest.fn();
 const mockClearEvents = jest.fn();
 const mockUnlockListeners = new Set<(unlocked: unknown[]) => void>();
+const mockResetListeners = new Set<() => void>();
 jest.mock("@services/events", () => ({
   appEvents: {
     track: (event: unknown) => mockTrack(event),
@@ -100,6 +101,10 @@ jest.mock("@services/events", () => ({
     onUnlock: (listener: (unlocked: unknown[]) => void) => {
       mockUnlockListeners.add(listener);
       return () => mockUnlockListeners.delete(listener);
+    },
+    onReset: (listener: () => void) => {
+      mockResetListeners.add(listener);
+      return () => mockResetListeners.delete(listener);
     },
   },
 }));
@@ -217,6 +222,7 @@ async function renderProfile(auth: Partial<interfaces.AuthenticationContextProps
 beforeEach(() => {
   jest.clearAllMocks();
   mockUnlockListeners.clear();
+  mockResetListeners.clear();
   mockGetAchievements.mockReset();
   mockGetAchievements.mockResolvedValue(ACHIEVEMENTS_RESPONSE);
   mockLocales.current = [{ languageCode: "en" }];
@@ -816,6 +822,32 @@ describe("Achievements screen", () => {
     expect(mockRouter.replace).toHaveBeenCalledWith("signin");
   });
 
+  it("stays and offers a retry when the tokens stay on the device", async () => {
+    mockGetAchievements.mockRejectedValue(new SessionExpiredError());
+    mockClearSession.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const { authValue } = await renderAchievements();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Sign in" }));
+    });
+
+    expect(alert).toHaveBeenCalledWith(
+      "Could not sign out",
+      "This device still has the sign-in data. Try again.",
+      expect.any(Array)
+    );
+    expect(authValue.setIsUserAuthenticated).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+
+    const actions = alert.mock.calls[0][2] as { text: string; onPress?: () => Promise<void> }[];
+    await act(async () => {
+      await actions.find((action) => action.text === "Try again")?.onPress?.();
+    });
+    expect(mockClearSession).toHaveBeenCalledTimes(2);
+    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+  });
+
   it("goes back from the header", async () => {
     await renderAchievements();
 
@@ -927,6 +959,23 @@ describe("Achievement toast", () => {
     expect(screen.getByText("Guide: you used the map filter")).toBeTruthy();
     act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1));
     expect(screen.getByText("Guide: you used the map filter")).toBeTruthy();
+  });
+
+  it("removes a private toast when the session ends", () => {
+    render(<AchievementToastHost />);
+
+    act(() =>
+      unlock([
+        { id: "first_aid", points: 0, public: false },
+        { id: "shelter_builder", points: 0, public: false },
+      ])
+    );
+    expect(screen.getByText("First aid: you opened a hospital")).toBeTruthy();
+
+    act(() => mockResetListeners.forEach((listener) => listener()));
+    expect(screen.queryByTestId("achievement-toast")).toBeNull();
+    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
+    expect(screen.queryByText("Shelter builder: you opened a shelter")).toBeNull();
   });
 
   it("ignores an id that this app version does not know", () => {

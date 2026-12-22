@@ -5,7 +5,9 @@ import {
   REFRESH_TOKEN_KEY,
   SessionExpiredError,
   clearSession,
+  onSessionChange,
   saveSession,
+  sessionEpoch,
 } from "@services/session";
 import { GITHUB_TOKEN_KEY } from "@services/github-auth";
 import {
@@ -318,5 +320,164 @@ describe("postEvent", () => {
 
     await expect(postEvent({ type: "app_opened" })).rejects.toThrow();
     expect(log).toHaveBeenCalledWith("Unable to send the event /postEvent: ECONNABORTED");
+  });
+});
+
+function deferredPost() {
+  let resolve: (value: unknown) => void = () => undefined;
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("session epoch", () => {
+  it("starts a new epoch on every sign-in and sign-out and tells the listeners", async () => {
+    const listener = jest.fn();
+    const stop = onSessionChange(listener);
+    const start = sessionEpoch();
+
+    await saveSession({ access_token: "at-1", refresh_token: "rt-1" });
+    await clearSession();
+
+    expect(sessionEpoch()).toBe(start + 2);
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("writes no token back when a refresh ends after the sign-out, and revokes the new token", async () => {
+    await saveSession({ access_token: "at-old", refresh_token: "rt-old" });
+    mockDelete.mockRejectedValueOnce(axiosError(401, "at-old"));
+    const refresh = deferredPost();
+    mockPost.mockImplementation((url: string) =>
+      url === "/auth/refresh" ? refresh.promise : Promise.resolve({ status: 204 })
+    );
+
+    const call = deleteAccount();
+    await tick();
+    expect(await clearSession()).toBe(true);
+    refresh.resolve({ data: { access_token: "at-new", refresh_token: "rt-new" } });
+
+    await expect(call).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(store.size).toBe(0);
+    expect(mockPost).toHaveBeenCalledWith("/auth/logout", { refresh_token: "rt-new" });
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the pair of the next account when the refresh of the previous one ends late", async () => {
+    await saveSession({ access_token: "at-a", refresh_token: "rt-a" });
+    mockDelete.mockRejectedValueOnce(axiosError(401, "at-a"));
+    const refresh = deferredPost();
+    mockPost.mockImplementation((url: string) =>
+      url === "/auth/refresh" ? refresh.promise : Promise.resolve({ status: 204 })
+    );
+
+    const call = deleteAccount();
+    await tick();
+    await clearSession();
+    await saveSession({ access_token: "at-b", refresh_token: "rt-b" });
+    refresh.resolve({ data: { access_token: "at-a2", refresh_token: "rt-a2" } });
+
+    await expect(call).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(store.get(ACCESS_TOKEN_KEY)).toBe("at-b");
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-b");
+    expect(mockPost).toHaveBeenCalledWith("/auth/logout", { refresh_token: "rt-a2" });
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes a refreshed pair when the sign-out comes during its write", async () => {
+    await saveSession({ access_token: "at-old", refresh_token: "rt-old" });
+    mockDelete.mockRejectedValueOnce(axiosError(401, "at-old"));
+    mockPost.mockImplementation((url: string) =>
+      url === "/auth/refresh"
+        ? Promise.resolve({ data: { access_token: "at-new", refresh_token: "rt-new" } })
+        : Promise.resolve({ status: 204 })
+    );
+    const write = deferredPost();
+    let writeStarted: (value: unknown) => void = () => undefined;
+    const started = new Promise((resolve) => {
+      writeStarted = resolve;
+    });
+    jest.mocked(SecureStore.setItemAsync).mockImplementationOnce(async (key, value) => {
+      writeStarted(undefined);
+      await write.promise;
+      store.set(key, value);
+    });
+
+    const call = deleteAccount();
+    await started;
+    const signOut = clearSession();
+    let signedOut = false;
+    void signOut.then(() => {
+      signedOut = true;
+    });
+    await tick();
+    // The sign-out waits for the write, so it deletes the pair after it.
+    expect(signedOut).toBe(false);
+    write.resolve(undefined);
+
+    await expect(call).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(await signOut).toBe(true);
+    expect(store.size).toBe(0);
+    expect(mockPost).toHaveBeenCalledWith("/auth/logout", { refresh_token: "rt-new" });
+  });
+
+  it("does not make the next account wait for the refresh of the previous one", async () => {
+    await saveSession({ access_token: "at-a", refresh_token: "rt-a" });
+    const refreshOfA = deferredPost();
+    mockDelete.mockImplementation(async (_url: string, config: { headers: { Authorization: string } }) => {
+      if (config.headers.Authorization === "Bearer at-b2") return { status: 204 };
+      throw axiosError(401);
+    });
+    mockPost.mockImplementation((url: string, body: { refresh_token: string }) => {
+      if (url !== "/auth/refresh") return Promise.resolve({ status: 204 });
+      return body.refresh_token === "rt-a"
+        ? refreshOfA.promise
+        : Promise.resolve({ data: { access_token: "at-b2", refresh_token: "rt-b2" } });
+    });
+
+    const callOfA = deleteAccount();
+    await tick();
+    await clearSession();
+    await saveSession({ access_token: "at-b", refresh_token: "rt-b" });
+
+    await expect(deleteAccount()).resolves.toBeUndefined();
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-b2");
+    refreshOfA.resolve({ data: { access_token: "at-a2", refresh_token: "rt-a2" } });
+    await expect(callOfA).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-b2");
+  });
+
+  it("never retries an event of the previous account with the token of the next one", async () => {
+    await saveSession({ access_token: "at-a", refresh_token: "rt-a" });
+    const epochOfA = sessionEpoch();
+    const answer = deferredPost();
+    mockPost.mockImplementation((url: string) =>
+      url === "/me/events" ? answer.promise : Promise.resolve({ data: {} })
+    );
+
+    const call = postEvent({ type: "place_opened", placeId: 5 }, epochOfA);
+    await tick();
+    await clearSession();
+    await saveSession({ access_token: "at-b", refresh_token: "rt-b" });
+    answer.resolve(Promise.reject(axiosError(401, "at-a")));
+
+    await expect(call).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockPost).not.toHaveBeenCalledWith("/auth/refresh", { refresh_token: "rt-b" });
+  });
+
+  it("does not send an event that waited across a change of account", async () => {
+    await saveSession({ access_token: "at-a", refresh_token: "rt-a" });
+    const epochOfA = sessionEpoch();
+    await clearSession();
+    await saveSession({ access_token: "at-b", refresh_token: "rt-b" });
+
+    await expect(postEvent({ type: "app_opened" }, epochOfA)).rejects.toBeInstanceOf(
+      SessionExpiredError
+    );
+    expect(mockPost).not.toHaveBeenCalled();
   });
 });
