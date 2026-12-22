@@ -115,6 +115,7 @@ export const ptBR: Record<MessageKey, string> = {
 
   "toast.title": "Conquista desbloqueada",
   "toast.body": "{name}: {done}",
+  "toast.privateBody": "Nova conquista privada. Veja no seu perfil.",
   "toast.points": "+{points} pontos",
   "toast.dismissHint": "Toque para fechar",
 

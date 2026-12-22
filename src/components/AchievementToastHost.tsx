@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
-import { EyeOff, Trophy } from "lucide-react-native";
+import { Trophy } from "lucide-react-native";
 
 import { ACHIEVEMENT_LOOK, isAchievementId } from "@constants/achievements";
 import type { UnlockedAchievement } from "@services/community-cares";
@@ -36,12 +36,18 @@ export function AchievementToastHost() {
 
   const shown = queue[0];
   const look = shown && isAchievementId(shown.id) ? ACHIEVEMENT_LOOK[shown.id] : undefined;
-  const body = look ? t("toast.body", { name: t(look.name), done: t(look.done) }) : "";
-  const detail = shown
-    ? shown.public
-      ? t("toast.points", { points: shown.points })
-      : t("achievements.private")
-    : "";
+  // The screen of a phone can be seen by other people, and the screen reader
+  // speaks the toast aloud. A private aid achievement tells which help the
+  // user looked for, so its toast names neither the achievement nor the
+  // action. The profile and the Achievements screen show the details.
+  const body =
+    !shown || !look
+      ? ""
+      : shown.public
+        ? t("toast.body", { name: t(look.name), done: t(look.done) })
+        : t("toast.privateBody");
+  const detail = shown?.public ? t("toast.points", { points: shown.points }) : "";
+  const label = [t("toast.title"), body, detail].filter(Boolean).join(". ");
 
   useEffect(() => {
     if (!shown) return;
@@ -53,7 +59,7 @@ export function AchievementToastHost() {
         useNativeDriver: true,
       }).start();
     }
-    AccessibilityInfo.announceForAccessibility(`${t("toast.title")}. ${body}. ${detail}`);
+    AccessibilityInfo.announceForAccessibility(label);
     const timer = setTimeout(dismiss, TOAST_DURATION_MS);
     return () => clearTimeout(timer);
   }, [shown]);
@@ -71,7 +77,7 @@ export function AchievementToastHost() {
           testID="achievement-toast"
           onPress={dismiss}
           accessibilityRole="button"
-          accessibilityLabel={`${t("toast.title")}. ${body}. ${detail}`}
+          accessibilityLabel={label}
           accessibilityHint={t("toast.dismissHint")}
           style={styles.toast}
         >
@@ -81,10 +87,7 @@ export function AchievementToastHost() {
           <View style={styles.text}>
             <Text style={styles.title}>{t("toast.title")}</Text>
             <Text style={styles.body}>{body}</Text>
-            <View style={styles.detailRow}>
-              {!shown.public && <EyeOff size={12} color={color.text.onInverse} />}
-              <Text style={styles.detail}>{detail}</Text>
-            </View>
+            {detail !== "" && <Text style={styles.detail}>{detail}</Text>}
           </View>
         </Pressable>
       </Animated.View>
@@ -131,11 +134,6 @@ const styles = StyleSheet.create({
     fontFamily: font.regular,
     fontSize: fontSize.small,
     color: color.text.onInverse,
-  },
-  detailRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
   },
   detail: {
     fontFamily: font.regular,

@@ -917,14 +917,20 @@ describe("Achievement toast", () => {
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 
-  it("shows a private unlock with its label and no points", () => {
+  it("shows and speaks a private unlock with no name, no action and no points", () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
     render(<AchievementToastHost />);
 
     act(() => unlock([{ id: "first_aid", points: 0, public: false }]));
 
-    expect(screen.getByText("First aid: you opened a hospital")).toBeTruthy();
-    expect(screen.getByText("Only you see this")).toBeTruthy();
-    expect(screen.queryByText(/points/)).toBeNull();
+    const toast = screen.getByTestId("achievement-toast");
+    expect(within(toast).getByText("Conquista desbloqueada")).toBeTruthy();
+    expect(within(toast).getByText("Nova conquista privada. Veja no seu perfil.")).toBeTruthy();
+    const spoken = "Conquista desbloqueada. Nova conquista privada. Veja no seu perfil.";
+    expect(announce).toHaveBeenCalledWith(spoken);
+    expect(toast.props.accessibilityLabel).toBe(spoken);
+    expect(screen.queryByText(/Primeiro socorro|hospital|pontos/)).toBeNull();
   });
 
   it("shows 2 unlocks one after the other", () => {
@@ -970,12 +976,12 @@ describe("Achievement toast", () => {
         { id: "shelter_builder", points: 0, public: false },
       ])
     );
-    expect(screen.getByText("First aid: you opened a hospital")).toBeTruthy();
+    expect(screen.getByTestId("achievement-toast")).toBeTruthy();
 
     act(() => mockResetListeners.forEach((listener) => listener()));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
     act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
-    expect(screen.queryByText("Shelter builder: you opened a shelter")).toBeNull();
+    expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 
   it("ignores an id that this app version does not know", () => {

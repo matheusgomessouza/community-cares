@@ -124,7 +124,7 @@ to false. Layouts must still work at 200 % text size.
 | Achievement row | Card with a 48 icon circle and a text column. Unlocked: `surface.brandTint` circle, icon 24 `action.default`. Locked: `surface.sunken` circle, icon 24 `text.secondary`, and a 20 round `lock` badge (`surface.raised`, border `border.default`) at the bottom right. Name 16/700, criterion 14 `text.secondary`, then a meta line that wraps: the status 12 `text.secondary` ("Unlocked on {date}", "2 of 3 days" or "Locked") and the reward badge. |
 | Reward badge | Radius `full`, padding 2/8, label 12/600. Public: `surface.brandTint` with `action.default` ("10 points"). Private: `surface.sunken` with `text.secondary`, `eye-off` 12 and "Only you see this". Never shows points for a private achievement. |
 | Progress bar | Height 6, radius `full`, track `surface.sunken`, fill `action.default` (4.45:1). Only on a locked achievement with a count (days of use, approved places). The status text repeats the numbers, so the bar is never the only signal. |
-| Achievement toast | `surface.inverse`, radius `lg`, padding 12, gap 12, shadow. Icon circle 40 `action.default` with a white `trophy` 20. Title "Achievement unlocked" 12/700 `brand.300`, body "{name}: {what you did}" 14 `text.onInverse`, then 12 `text.onInverse`: "+10 points" or, for a private achievement, `eye-off` 12 and "Only you see this". Width = screen − 32, at most 448. |
+| Achievement toast | `surface.inverse`, radius `lg`, padding 12, gap 12, shadow. Icon circle 40 `action.default` with a white `trophy` 20. Title "Achievement unlocked" 12/700 `brand.300`, body "{name}: {what you did}" 14 `text.onInverse`, then "+10 points" 12 `text.onInverse`. A private achievement shows the body "New private achievement. See your profile." and no points line: the toast never names an aid achievement or its action. Width = screen − 32, at most 448. |
 | Text link | Label 14/700 `action.default`, underlined, 44 px touch target. Used for "See all" and "Try again" on the profile. |
 
 ## Screens
@@ -161,7 +161,7 @@ to false. Layouts must still work at 200 % text size.
   close. Screen-reader users can close them.
 - Status is never shown by color alone: every status has text or an icon.
 - A locked achievement has the `lock` badge and the status text. The row reads as one element: name, criterion, status and reward.
-- The toast is announced to the screen reader when it appears, and its label has the title, the body and the reward. The same unlock stays on the profile and the Achievements screen, so the 6 s limit hides no information.
+- The toast is announced to the screen reader when it appears, and its label has the title, the body and the reward. For a private achievement the label has the generic body only, because other people can hear it. The same unlock stays on the profile and the Achievements screen, so the 6 s limit hides no information.
 - Chat: each bubble reads its author first ("You said", "Community Cares
   answered"). A new answer and the error alert are announced as a polite live
   region. Sending keeps the keyboard focus in the composer.

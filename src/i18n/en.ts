@@ -112,6 +112,7 @@ export const en = {
 
   "toast.title": "Achievement unlocked",
   "toast.body": "{name}: {done}",
+  "toast.privateBody": "New private achievement. See your profile.",
   "toast.points": "+{points} points",
   "toast.dismissHint": "Tap to close",
 
