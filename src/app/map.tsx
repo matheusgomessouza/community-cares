@@ -1,5 +1,5 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { router } from "expo-router";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { router, useFocusEffect } from "expo-router";
 import { useImage } from "expo-image";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps } from "expo-maps";
@@ -229,11 +229,14 @@ export default function MapScreen() {
 
   const sheetOpen = !!selected && isLocationType(selected.type);
 
-  useEffect(() => {
-    setToastOffset(sheetOpen ? sheetHeight : 0);
-  }, [sheetOpen, sheetHeight]);
-
-  useEffect(() => () => setToastOffset(0), []);
+  // The map stays mounted under the profile, so the toast must drop back to
+  // the bottom when the map loses focus, not only when it unmounts.
+  useFocusEffect(
+    useCallback(() => {
+      setToastOffset(sheetOpen ? sheetHeight : 0);
+      return () => setToastOffset(0);
+    }, [sheetOpen, sheetHeight])
+  );
 
   const googleMarkers = visibleLocations.map((loc) => ({
     id: String(loc.id),

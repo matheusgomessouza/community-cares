@@ -15,13 +15,24 @@ jest.mock("expo-localization", () => ({
 // jest.mock factories run before the module body, so the router reads the
 // mock functions at call time and not at factory time.
 const mockRouter = { navigate: jest.fn(), replace: jest.fn(), back: jest.fn() };
+// The effect runs as on a focused screen; mockFocus.blur() runs the cleanup
+// that React Navigation runs when the screen loses focus.
+const mockFocus = { blur: () => undefined as void };
 jest.mock("expo-router", () => {
+  const { useEffect } = jest.requireActual("react");
   const router = {
     navigate: (...args: unknown[]) => mockRouter.navigate(...args),
     replace: (...args: unknown[]) => mockRouter.replace(...args),
     back: () => mockRouter.back(),
   };
-  return { router, useRouter: () => router };
+  function useFocusEffect(effect: () => void | (() => void)) {
+    useEffect(() => {
+      const cleanup = effect();
+      mockFocus.blur = () => cleanup?.();
+      return cleanup;
+    }, [effect]);
+  }
+  return { router, useRouter: () => router, useFocusEffect };
 });
 
 jest.mock("@expo/vector-icons/FontAwesome", () => {
@@ -883,7 +894,7 @@ describe("Map events", () => {
   });
 
   it("lifts the toast above the open place sheet and lowers it again", async () => {
-    const view = await renderMap();
+    await renderMap();
 
     await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
     fireEvent(screen.getByTestId("location-sheet"), "layout", {
@@ -896,7 +907,7 @@ describe("Map events", () => {
 
     await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
     expect(toastOffset()).toBe(240);
-    view.unmount();
+    act(() => mockFocus.blur());
     expect(toastOffset()).toBe(0);
   });
 
