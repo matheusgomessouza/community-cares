@@ -103,7 +103,8 @@ to false. Layouts must still work at 200 % text size.
 | Primary button | Fill `action.default`, label `text.onAction` 14/600, height 44, radius `md`, side padding 14. Pressed `action.pressed`. Disabled fill `surface.sunken`, label `text.disabled`. Loading shows a spinner and a "…" label. |
 | Provider button (sign-in) | Secondary style, height 48, label 15/600, provider mark 20 px. |
 | Secondary button | Fill `surface.raised`, border `border.strong`, label `text.primary`. Pressed fill `neutral.200`. Used for "Sign out". |
-| Ghost button | No fill, label `action.default`. Pressed fill `brand.100`, label `action.pressed`. Used for "Clear" and "Close". |
+| Ghost button | No fill, label `action.default`. Pressed fill `brand.100`, label `action.pressed`. Used for "Clear", "Close", "Cancel" and the "Delete account" entry on the profile. |
+| Danger button | Fill `status.danger.default`, label `text.onAction` 14/600 (6.47:1). Pressed fill `status.danger.onSubtle`. Only for the final action that destroys data the person cannot get back; the screen never opens with it. |
 | Icon button | 44 × 44, radius `full`, icon 22 px `text.primary`, no fill on the map top bar and in headers. |
 | Top bar (map) | Floating at the top under the status bar, `surface.raised`, radius `full`, height 56, side margin 12, shadow. Avatar button left (44, `surface.brandTint`, initials or photo), wordmark (Shrikhand 18) center, filter button right (`sliders-horizontal`). |
 | Locate button (map) | 48 round, `surface.raised`, shadow, `locate-fixed` 22 px in `action.default`, bottom right, 16 from the edges; moves above an open sheet. |
@@ -113,7 +114,7 @@ to false. Layouts must still work at 200 % text size.
 | Map pin | 40 circle `action.default`, white border 3, white type icon 18, soft shadow ellipse. Selected pin: 52 circle `action.pressed`, icon 24. |
 | Alert | Status subtle fill, status default border, radius `md`, title 14/700 and text 12 in the on-subtle color, one action: underlined text 12/700 with a 44 px touch target. |
 | Dialog | `surface.raised`, radius `lg`, width = screen − 48, status icon circle 48, title 20/700, text 14 `text.secondary`, stacked full-width actions. |
-| Card | `surface.raised`, radius `lg`, border `border.default`, padding 16 (activity card 12, with a 64 px `neutral.100` photo slot). |
+| Card | `surface.raised`, radius `lg`, border `border.default`, padding 16. |
 | Suggestion chip | Height 44 minimum, radius `full`, side padding 14, gap 8, `surface.raised`, border 1 `border.strong`, icon 18 `text.secondary`, label 14/500 `text.primary`. Pressed fill `neutral.200`. The label wraps; the chip grows. |
 | Chat bubble | Max width 85 % of the row, padding 12/14, radius `lg`. Assistant: left, `surface.raised`, border `border.default`, a 2 px corner (`sm`) at the top left. User: right, `surface.brandTint`, a 2 px corner at the top right. Text 15 `text.primary`, line height 22, selectable, plain text only. |
 | Composer | Pinned to the bottom above the keyboard, `surface.raised`, top border `border.default`, padding 8/12 plus the bottom safe area. Text box: radius `md`, border 1 `border.strong` (focus 2 `border.focus`), min height 48, max 5 lines, text 16. Send button: 44 round, `action.default` fill, white `send-horizontal` 20; `surface.sunken` with `text.disabled` icon when the box is empty or a reply is pending. Counter 12 `text.secondary` from 80 % of the limit. |
@@ -123,14 +124,16 @@ to false. Layouts must still work at 200 % text size.
 
 | Screen | Source frame | Notes |
 |---|---|---|
-| Sign in | Mobile · Entrar, Sign in (EN) | `surface.brandTint` background, hero map illustration, Shrikhand headline, sheet with the GitHub button. The app hides the Google button and the legal line until the Google sign-in flow and a published terms page exist. |
+| Sign in | Mobile · Entrar, Sign in (EN) | `surface.brandTint` background, hero map illustration, Shrikhand headline, sheet with the 18+ checkbox row and the GitHub button. The app hides the Google button and the legal line until the Google sign-in flow and a published terms page exist. |
+| Sign in — 18+ | Not in the `.pen` yet (this file defines it) | ADR-002: the app is for adults. A checkbox row (same spec as the filter row, `user-check` icon) above the provider button: "I confirm that I am 18 or older". The provider button stays disabled until the box is checked. The box starts unchecked on every visit. |
 | Sign in — loading | Mobile · Entrar — carregando | The chosen provider button shows "Signing in with GitHub…" and is disabled. |
 | Sign in — error | Mobile · Erro ao entrar | Dialog: "Could not sign in", "Try again" (primary), "Close" (ghost). |
 | Map | Mobile · Mapa | Full-screen map, floating top bar, locate button bottom right. |
 | Map — location selected | Mobile · Mapa — local selecionado | Bottom sheet with name, type badge, address and phone. |
 | Map — filter | Mobile · Mapa — filtro | Sheet scrim, sheet with 4 filter rows, "Clear" (ghost) and "Show on map" (primary). The choice applies on "Show on map". |
 | Map — no location | Mobile · Mapa — sem localização | Warning alert under the top bar with "Allow location". |
-| Profile | Mobile · Perfil | Header with back and help, avatar with initials, achievements scroller, recent activity, impact card, sign-out button. |
+| Profile | Mobile · Perfil | Header with back and help, avatar with initials, achievements scroller, sign-out button (secondary), "Delete account" (ghost). ADR-002 removed the sample recent activity and the sample impact card. |
+| Profile — delete account | Not in the `.pen` yet (this file defines it) | Dialog: "Delete your account?", text that the account and all its data go away and that the GitHub account does not change. Actions: "Delete account" (danger; "Deleting…" with a spinner while it runs) and "Cancel" (ghost). A failure shows a native alert and keeps the session. If the server deletes the account but the device keeps its tokens, a native alert ("Account deleted") offers "Try again" and "Close". |
 | Questions and answers | Not in the `.pen` yet (this file defines it) | Replaces the FAQ screen (ADR-001). Header with back, title "Perguntas e respostas". The conversation scrolls: an assistant greeting bubble, the "Common questions" chips (the 5 approved FAQ questions), then the messages. The composer sits at the bottom. |
 | Q&A — assistant off | Same | No assistant client exists yet. A chip shows the question and its approved FAQ answer at once; nothing leaves the phone. The composer is disabled and shows the hint "The AI assistant is coming soon". No privacy notice, because nothing is sent. |
 | Q&A — assistant on | Same | Warning alert "Do not send personal data" above the first message until the first send of the session. Chips and the composer send the question. While a reply is pending, a bubble shows a spinner and "Finding the answer…", and the send button is disabled. |
@@ -163,5 +166,5 @@ to false. Layouts must still work at 200 % text size.
   screen until the frame exists; the frame must follow this file.
 - The assistant client, the server route and the OpenRouter configuration
   (ADR-001). The screen runs without them.
-- Data behind the profile (achievements, activity, impact): this file defines
+- Data behind the profile achievements: this file defines
   the look only.

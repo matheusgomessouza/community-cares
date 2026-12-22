@@ -8,7 +8,6 @@ import {
   saveGithubToken,
 } from "@services/github-auth";
 import { getUserData } from "@services/github";
-import { postAchievements } from "@services/community-cares";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -93,26 +92,6 @@ describe("removeLegacyToken", () => {
 
 it("asks GitHub for read access to the profile and the e-mail only", () => {
   expect(GITHUB_SCOPES).toEqual(["read:user", "user:email"]);
-});
-
-describe("postAchievements", () => {
-  it("does not log the GitHub token when the request fails", async () => {
-    store.set(GITHUB_TOKEN_KEY, "gho_github_token");
-    mockPost.mockRejectedValue(
-      Object.assign(new Error("Request failed with status code 500"), {
-        isAxiosError: true,
-        config: { headers: { Authorization: "Bearer gho_github_token" } },
-        response: { status: 500 },
-      }),
-    );
-    const log = jest.spyOn(console, "error").mockImplementation(() => {});
-
-    await postAchievements({ username: "ana", provider: "github", achievements: [] } as never);
-
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(log.mock.calls)).not.toContain("gho_github_token");
-    log.mockRestore();
-  });
 });
 
 describe("deleteGithubToken", () => {

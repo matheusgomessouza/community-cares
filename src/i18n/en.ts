@@ -2,6 +2,8 @@ export const en = {
   "common.appName": "Community Cares",
   "common.back": "Back",
   "common.close": "Close",
+  "common.cancel": "Cancel",
+  "common.retry": "Try again",
 
   "signIn.headline": "Food near you, free of charge.",
   "signIn.body":
@@ -12,6 +14,7 @@ export const en = {
   "signIn.errorTitle": "Could not sign in",
   "signIn.errorBody": "Check your connection and try again.",
   "signIn.retry": "Try again",
+  "signIn.adultConfirm": "I confirm that I am 18 or older",
 
   "map.openProfile": "Open profile",
   "map.openFilter": "Filter locations",
@@ -35,27 +38,28 @@ export const en = {
   "profile.help": "Questions and answers",
   "profile.achievements": "Achievements",
   "profile.achievementsCount": "{done} of {total}",
-  "profile.recentActivity": "Recent activity",
-  "profile.myImpact": "My impact",
-  "profile.peopleHelped": "People helped",
-  "profile.hoursVolunteered": "Hours volunteered",
-  "profile.projectsSupported": "Projects supported",
   "profile.signOut": "Sign out",
   "profile.signOutFailedTitle": "Could not sign out",
   "profile.signOutFailedBody": "Your session is still active. Try again.",
-  "profile.photoPlaceholder": "No photo",
+  "profile.deleteAccount": "Delete account",
+  "profile.deleteTitle": "Delete your account?",
+  "profile.deleteBody":
+    "This deletes your Community Cares account and all its data. You cannot undo it. Your GitHub account does not change.",
+  "profile.deleteConfirm": "Delete account",
+  "profile.deleting": "Deleting…",
+  "profile.deleteFailedTitle": "Could not delete the account",
+  "profile.deleteFailedBody": "Check your connection and try again.",
+  "profile.sessionEndedTitle": "Sign in again",
+  "profile.sessionEndedBody": "Your session ended. Sign in again to delete your account.",
+  "profile.deleteClearFailedTitle": "Account deleted",
+  "profile.deleteClearFailedBody":
+    "Your account is deleted, but this device still has its sign-in data. Try again to remove it.",
 
   "achievement.streetAngel": "Street angel",
   "achievement.guide": "Guide",
   "achievement.firstAid": "First aid",
   "achievement.shelterBuilder": "Shelter builder",
   "achievement.mealDonor": "Meal donor",
-
-  "activity.clothes.title": "Donated clothes downtown",
-  "activity.clothes.description":
-    "Delivered winter clothes at the collection point.",
-  "activity.meals.title": "Served meals at the shelter",
-  "activity.meals.description": "Helped with the Saturday lunch.",
 
   "assistant.title": "Questions and answers",
   "assistant.greeting":

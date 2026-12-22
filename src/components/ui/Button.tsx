@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 
 import { brand, color, font, neutral, radius, space } from "@theme/tokens";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 interface ButtonProps {
   label: string;
@@ -36,6 +36,14 @@ const palette = {
     pressedFill: brand[100],
     label: color.action.default,
     pressedLabel: color.action.pressed,
+    border: undefined,
+  },
+  // Only for an action that destroys data the person cannot get back.
+  danger: {
+    fill: color.status.danger.default,
+    pressedFill: color.status.danger.onSubtle,
+    label: color.text.onAction,
+    pressedLabel: color.text.onAction,
     border: undefined,
   },
 } as const;

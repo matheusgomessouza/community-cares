@@ -1,20 +1,23 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import { makeRedirectUri, useAuthRequest } from "expo-auth-session";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
+import { UserCheck } from "lucide-react-native";
 
 import AuthenticationContext from "@contexts/authentication";
 import { GITHUB_SCOPES } from "@services/github-auth";
 import { HeroMap } from "@components/HeroMap";
 import { Button } from "@components/ui/Button";
+import { CheckboxRow } from "@components/ui/CheckboxRow";
 import { Dialog } from "@components/ui/Dialog";
 import { Logo } from "@components/ui/Logo";
 import { useI18n } from "@i18n/index";
 import { color, font, fontSize, neutral, radius, shadow, space } from "@theme/tokens";
 import { env } from "env";
+import { ADULT_TEXT_VERSION } from "@constants/legal";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -46,12 +49,17 @@ export default function SignInScreen() {
   );
   const router = useRouter();
   const { t } = useI18n();
+  // ADR-002: the whole app is for adults. The person confirms before each
+  // sign-in, and the server stores the date and the text version.
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
 
   useEffect(() => {
     if (response?.type === "success") {
       const { code } = response.params;
       const codeVerifier = request?.codeVerifier;
-      if (code && codeVerifier) codeExchange(code, codeVerifier);
+      if (code && codeVerifier && adultConfirmed) {
+        codeExchange(code, codeVerifier, ADULT_TEXT_VERSION);
+      }
     }
   }, [response]);
 
@@ -63,7 +71,7 @@ export default function SignInScreen() {
 
   function retry() {
     setShowSignInError(false);
-    signInWithGithub();
+    if (adultConfirmed) signInWithGithub();
   }
 
   return (
@@ -81,13 +89,19 @@ export default function SignInScreen() {
         <Text style={styles.sheetTitle} accessibilityRole="header">
           {t("signIn.title")}
         </Text>
+        <CheckboxRow
+          label={t("signIn.adultConfirm")}
+          checked={adultConfirmed}
+          onToggle={() => setAdultConfirmed((value) => !value)}
+          Icon={UserCheck}
+        />
         <Button
           testID="sign-in-github"
           variant="secondary"
           size="provider"
           label={isAuthenticating ? t("signIn.githubLoading") : t("signIn.github")}
           loading={isAuthenticating}
-          disabled={!request}
+          disabled={!request || !adultConfirmed}
           leading={<FontAwesome name="github" size={20} color={neutral[900]} />}
           onPress={() => signInWithGithub()}
         />

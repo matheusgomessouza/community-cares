@@ -1,12 +1,9 @@
 import { createContext, useEffect, useState } from "react";
 import * as interfaces from "../interfaces";
-import * as SecureStore from "expo-secure-store";
 import * as Services from "@services/index";
-import {
-  GITHUB_TOKEN_KEY,
-  removeLegacyToken,
-  saveGithubToken,
-} from "@services/github-auth";
+import { removeLegacyToken, saveGithubToken } from "@services/github-auth";
+import { errorName } from "@services/error-name";
+import { clearSession, saveSession } from "@services/session";
 
 const AuthenticationContext =
   createContext<interfaces.AuthenticationContextProps>(
@@ -28,25 +25,39 @@ export function AuthenticationProvider({
   // index screen also removes the old token.
   useEffect(() => {
     removeLegacyToken().catch((error) =>
-      console.error("Unable to remove the old GitHub token", error)
+      console.error("Unable to remove the old GitHub token", errorName(error))
     );
   }, []);
 
-  async function codeExchange(code: string, codeVerifier: string): Promise<void> {
+  async function codeExchange(
+    code: string,
+    codeVerifier: string,
+    adultTextVersion: string
+  ): Promise<void> {
     try {
       setIsAuthenticating(true);
-      const response =
-        await Services.CommunityCaresService.postAuthenticateUser(code, codeVerifier);
-      await saveGithubToken(response?.data);
-
-      const savedToken = await SecureStore.getItemAsync(GITHUB_TOKEN_KEY);
-      if (savedToken) setIsUserAuthenticated(true);
-    } catch (error) {
-      setIsAuthenticating(false);
-      console.error(
-        "Unable to perform code exchange with Community Cares server",
-        error
+      const response = await Services.CommunityCaresService.postAuthenticateUser(
+        code,
+        codeVerifier,
+        adultTextVersion
       );
+      // The old server session goes first. If the app stops between the 2
+      // writes below, the device keeps a GitHub token without a session,
+      // and the launch screen removes it. It never keeps an old session
+      // beside the new GitHub token.
+      if (!(await clearSession())) {
+        setShowSignInError(true);
+        return;
+      }
+      await saveGithubToken(response.data);
+      if (await saveSession(response.data)) {
+        setIsUserAuthenticated(true);
+      } else {
+        setShowSignInError(true);
+      }
+    } catch {
+      // postAuthenticateUser logs the status; the error object holds the
+      // OAuth code, so it stays out of the log.
       setShowSignInError(true);
     } finally {
       setIsAuthenticating(false);

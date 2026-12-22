@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { router } from "expo-router";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -6,29 +6,28 @@ import {
   AtSign,
   BriefcaseMedical,
   CircleHelp,
-  Clock3,
   Footprints,
   HousePlus,
-  Image as ImageIcon,
   MapPin,
   Signpost,
   Trophy,
-  Users,
   Utensils,
   type LucideIcon,
 } from "lucide-react-native";
 
 import AuthenticationContext from "@contexts/authentication";
-import { deleteGithubToken } from "@services/github-auth";
+import { clearSession, getRefreshToken, SessionExpiredError } from "@services/session";
+import * as Services from "@services/index";
 import { Avatar } from "@components/ui/Avatar";
 import { Button } from "@components/ui/Button";
+import { Dialog } from "@components/ui/Dialog";
 import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { useI18n, type MessageKey } from "@i18n/index";
 import { color, font, fontSize, radius, space } from "@theme/tokens";
 
-// Achievements, activity and impact are fixed sample data; the API has no
-// endpoint for them yet.
+// The achievements are fixed sample data until the achievements endpoint
+// exists (ADR-002, PR 4 of the plan).
 const ACHIEVEMENTS: Array<{ key: MessageKey; date: string; Icon: LucideIcon }> = [
   { key: "achievement.streetAngel", date: "2026-04-24", Icon: Footprints },
   { key: "achievement.guide", date: "2026-05-21", Icon: Signpost },
@@ -38,16 +37,6 @@ const ACHIEVEMENTS: Array<{ key: MessageKey; date: string; Icon: LucideIcon }> =
 ];
 const ACHIEVEMENTS_TOTAL = 15;
 
-const RECENT_ACTIVITY: Array<{ id: string; date: string }> = [
-  { id: "clothes", date: "2026-11-12" },
-  { id: "meals", date: "2026-11-08" },
-];
-
-const IMPACT: Array<{ key: MessageKey; value: number }> = [
-  { key: "profile.peopleHelped", value: 85 },
-  { key: "profile.hoursVolunteered", value: 120 },
-  { key: "profile.projectsSupported", value: 5 },
-];
 
 function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
   return (
@@ -63,14 +52,58 @@ function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
 export default function ProfileScreen() {
   const { setIsUserAuthenticated, profileData } = useContext(AuthenticationContext);
   const { t, formatDate } = useI18n();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  function leave() {
+    setIsUserAuthenticated(false);
+    router.replace("signin");
+  }
 
   async function signOut() {
-    if (await deleteGithubToken()) {
-      setIsUserAuthenticated(false);
-      router.replace("signin");
+    const refreshToken = await getRefreshToken();
+    if (refreshToken) Services.CommunityCaresService.postLogout(refreshToken);
+    if (await clearSession()) {
+      leave();
       return;
     }
     Alert.alert(t("profile.signOutFailedTitle"), t("profile.signOutFailedBody"));
+  }
+
+  async function deleteAccount() {
+    setDeleting(true);
+    try {
+      await Services.CommunityCaresService.deleteAccount();
+    } catch (error) {
+      setDeleting(false);
+      setConfirmDelete(false);
+      if (error instanceof SessionExpiredError) {
+        // The account still exists, and only a new sign-in can delete it.
+        await clearSession();
+        Alert.alert(t("profile.sessionEndedTitle"), t("profile.sessionEndedBody"), [
+          { text: t("common.close"), onPress: leave },
+        ]);
+        return;
+      }
+      Alert.alert(t("profile.deleteFailedTitle"), t("profile.deleteFailedBody"));
+      return;
+    }
+    setDeleting(false);
+    setConfirmDelete(false);
+    await clearAfterDeletion();
+  }
+
+  // The server account is gone. A token left here fails its next refresh,
+  // but the launch screen would open the map as if the user were signed in.
+  async function clearAfterDeletion() {
+    if (await clearSession()) {
+      leave();
+      return;
+    }
+    Alert.alert(t("profile.deleteClearFailedTitle"), t("profile.deleteClearFailedBody"), [
+      { text: t("common.close"), style: "cancel", onPress: leave },
+      { text: t("common.retry"), onPress: clearAfterDeletion },
+    ]);
   }
 
   return (
@@ -140,46 +173,39 @@ export default function ProfileScreen() {
           </ScrollView>
         </View>
 
-        <View style={styles.section}>
-          <SectionTitle Icon={Clock3} title={t("profile.recentActivity")} />
-          {RECENT_ACTIVITY.map(({ id, date }) => (
-            <View key={id} style={styles.activityCard} accessible>
-              <View style={styles.activityText}>
-                <Text style={styles.activityTitle}>
-                  {t(`activity.${id}.title` as MessageKey)}
-                </Text>
-                <Text style={styles.secondarySmall}>{formatDate(date)}</Text>
-                <Text style={styles.activityDescription}>
-                  {t(`activity.${id}.description` as MessageKey)}
-                </Text>
-              </View>
-              <View
-                style={styles.activityPhoto}
-                accessibilityLabel={t("profile.photoPlaceholder")}
-              >
-                <ImageIcon size={20} color={color.text.secondary} />
-              </View>
-            </View>
-          ))}
+        <View style={styles.accountActions}>
+          <Button variant="secondary" label={t("profile.signOut")} onPress={signOut} />
+          <Button
+            variant="ghost"
+            label={t("profile.deleteAccount")}
+            onPress={() => setConfirmDelete(true)}
+          />
         </View>
-
-        <View style={styles.section}>
-          <SectionTitle Icon={Users} title={t("profile.myImpact")} />
-          <View style={styles.impactCard}>
-            {IMPACT.map(({ key, value }, index) => (
-              <View key={key} style={styles.impactCell}>
-                {index > 0 && <View style={styles.impactDivider} />}
-                <View style={styles.impactItem} accessible>
-                  <Text style={styles.impactValue}>{value}</Text>
-                  <Text style={styles.impactLabel}>{t(key)}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <Button variant="secondary" label={t("profile.signOut")} onPress={signOut} />
       </ScrollView>
+
+      <Dialog
+        testID="delete-account"
+        visible={confirmDelete}
+        title={t("profile.deleteTitle")}
+        body={t("profile.deleteBody")}
+        onRequestClose={() => !deleting && setConfirmDelete(false)}
+        actions={
+          <>
+            <Button
+              variant="danger"
+              label={deleting ? t("profile.deleting") : t("profile.deleteConfirm")}
+              loading={deleting}
+              onPress={deleteAccount}
+            />
+            <Button
+              variant="ghost"
+              label={t("common.cancel")}
+              disabled={deleting}
+              onPress={() => setConfirmDelete(false)}
+            />
+          </>
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -280,72 +306,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.caption,
     color: color.text.secondary,
   },
-  activityCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    padding: space[3],
-    backgroundColor: color.surface.raised,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border.default,
-  },
-  activityText: {
-    flex: 1,
-    gap: 2,
-  },
-  activityTitle: {
-    fontFamily: font.bold,
-    fontSize: fontSize.small,
-    color: color.text.primary,
-  },
-  activityDescription: {
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.text.secondary,
-  },
-  activityPhoto: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.md,
-    backgroundColor: color.surface.sunken,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  impactCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: space[4],
-    paddingHorizontal: space[2],
-    backgroundColor: color.surface.raised,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border.default,
-  },
-  impactCell: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  impactDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: color.border.default,
-  },
-  impactItem: {
-    flex: 1,
-    alignItems: "center",
-    gap: 2,
-  },
-  impactValue: {
-    fontFamily: font.bold,
-    fontSize: 24,
-    color: color.text.primary,
-  },
-  impactLabel: {
-    fontFamily: font.regular,
-    fontSize: fontSize.caption,
-    textAlign: "center",
-    color: color.text.secondary,
+  accountActions: {
+    gap: space[2],
   },
 });
