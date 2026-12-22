@@ -1,5 +1,4 @@
 import { useContext, useEffect, useState } from "react";
-import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
@@ -9,6 +8,7 @@ import { UserCheck } from "lucide-react-native";
 
 import AuthenticationContext from "@contexts/authentication";
 import { GITHUB_SCOPES } from "@services/github-auth";
+import { showMap } from "@services/navigation";
 import { HeroMap } from "@components/HeroMap";
 import { Button } from "@components/ui/Button";
 import { CheckboxRow } from "@components/ui/CheckboxRow";
@@ -47,7 +47,6 @@ export default function SignInScreen() {
     },
     discovery
   );
-  const router = useRouter();
   const { t } = useI18n();
   // ADR-002: the whole app is for adults. The person confirms before each
   // sign-in, and the server stores the date and the text version.
@@ -65,9 +64,9 @@ export default function SignInScreen() {
 
   useEffect(() => {
     if (isUserAuthenticated) {
-      router.navigate("/map");
+      showMap();
     }
-  }, [isUserAuthenticated, router]);
+  }, [isUserAuthenticated]);
 
   function retry() {
     setShowSignInError(false);

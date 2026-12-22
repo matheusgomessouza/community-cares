@@ -11,6 +11,7 @@ import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { useAchievements } from "@hooks/useAchievements";
 import { useI18n } from "@i18n/index";
 import { appEvents } from "@services/events";
+import { showSignIn } from "@services/navigation";
 import { clearSession } from "@services/session";
 import { color, font, fontSize, radius, space } from "@theme/tokens";
 
@@ -31,7 +32,7 @@ export default function AchievementsScreen() {
       return;
     }
     setIsUserAuthenticated(false);
-    router.replace("signin");
+    showSignIn();
   }
 
   return (
