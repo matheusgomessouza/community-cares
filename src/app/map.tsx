@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useImage } from "expo-image";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps } from "expo-maps";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { LocateFixed, MapPin as MapPinIcon, MapPinOff, Phone, SlidersHorizontal } from "lucide-react-native";
@@ -12,6 +12,7 @@ import UsabilityContext from "@contexts/usability";
 import AuthenticationContext from "@contexts/authentication";
 import * as interfaces from "@interfaces/index";
 import * as Services from "@services/index";
+import { appEvents } from "@services/events";
 import { Avatar } from "@components/ui/Avatar";
 import { BottomSheet } from "@components/ui/BottomSheet";
 import { Button } from "@components/ui/Button";
@@ -190,9 +191,16 @@ export default function MapScreen() {
     getAllLocations();
     getGitHubUserData();
     startWatchingLocation();
+    // The queue sends 1 app_opened per day, so a return to the app on a new
+    // day counts that day of use too.
+    appEvents.track({ type: "app_opened" });
+    const appState = AppState.addEventListener("change", (next) => {
+      if (next === "active") appEvents.track({ type: "app_opened" });
+    });
     return () => {
       mounted.current = false;
       watcher.current?.remove();
+      appState.remove();
     };
   }, []);
 
@@ -213,6 +221,10 @@ export default function MapScreen() {
   );
 
   const selected = visibleLocations.find((loc) => String(loc.id) === selectedId);
+
+  useEffect(() => {
+    if (selected) appEvents.track({ type: "place_opened", placeId: selected.id });
+  }, [selected?.id]);
 
   const googleMarkers = visibleLocations.map((loc) => ({
     id: String(loc.id),
@@ -257,6 +269,7 @@ export default function MapScreen() {
   }
 
   function applyFilters() {
+    if (draftFilters.length > 0) appEvents.track({ type: "filter_used" });
     setSelectedFilters(draftFilters);
     setSelectedId(null);
     setShowFilter(false);

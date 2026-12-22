@@ -142,3 +142,70 @@ export function postLogout(refreshToken: string): void {
       );
     });
 }
+
+export interface AchievementState {
+  id: string;
+  points: number;
+  public: boolean;
+  unlockedOn: string | null;
+}
+
+export interface AchievementsResponse {
+  catalogVersion: number;
+  points: number;
+  achievements: AchievementState[];
+  progress: { usageDays: number; approvedSuggestions: number };
+}
+
+export type AppEvent =
+  | { type: "app_opened" }
+  | { type: "filter_used" }
+  | { type: "place_opened"; placeId: number };
+
+export interface UnlockedAchievement {
+  id: string;
+  points: number;
+  public: boolean;
+}
+
+export interface EventResponse {
+  counted: boolean;
+  unlocked: UnlockedAchievement[];
+}
+
+export async function getAchievements(): Promise<AchievementsResponse> {
+  try {
+    const response = await withSession((headers) =>
+      communityCaresServerInstance.get<AchievementsResponse>("/me/achievements", { headers })
+    );
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      console.error(`Unable to read the achievements /getAchievements: ${error.response?.status}`);
+    }
+    throw error;
+  }
+}
+
+// Render wakes the free server in about 1 minute, and the request waits for
+// it. A dead connection must not keep the event queue busy forever.
+const EVENT_TIMEOUT_MS = 90_000;
+
+// The log keeps only the status: the body has the place id, and an aid place
+// tells who looks for food, shelter or health care.
+export async function postEvent(event: AppEvent): Promise<EventResponse> {
+  try {
+    const response = await withSession((headers) =>
+      communityCaresServerInstance.post<EventResponse>("/me/events", event, {
+        headers,
+        timeout: EVENT_TIMEOUT_MS,
+      })
+    );
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      console.error(`Unable to send the event /postEvent: ${error.response?.status ?? error.code}`);
+    }
+    throw error;
+  }
+}

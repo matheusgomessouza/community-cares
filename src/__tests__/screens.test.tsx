@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Alert, Linking, StyleSheet, Text } from "react-native";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo, Alert, AppState, Linking, StyleSheet, Text } from "react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import AuthenticationContext from "@contexts/authentication";
 import UsabilityContext from "@contexts/usability";
@@ -14,11 +14,12 @@ jest.mock("expo-localization", () => ({
 
 // jest.mock factories run before the module body, so the router reads the
 // mock functions at call time and not at factory time.
-const mockRouter = { navigate: jest.fn(), replace: jest.fn() };
+const mockRouter = { navigate: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock("expo-router", () => {
   const router = {
     navigate: (...args: unknown[]) => mockRouter.navigate(...args),
     replace: (...args: unknown[]) => mockRouter.replace(...args),
+    back: () => mockRouter.back(),
   };
   return { router, useRouter: () => router };
 });
@@ -78,13 +79,29 @@ jest.mock("@services/session", () => {
 const mockGetLocations = jest.fn();
 const mockDeleteAccount = jest.fn();
 const mockPostLogout = jest.fn();
+const mockGetAchievements = jest.fn();
 jest.mock("@services/index", () => ({
   CommunityCaresService: {
     getLocations: () => mockGetLocations(),
     deleteAccount: () => mockDeleteAccount(),
     postLogout: (token: string) => mockPostLogout(token),
+    getAchievements: () => mockGetAchievements(),
   },
   GitHubService: { getUserData: async () => undefined },
+}));
+
+const mockTrack = jest.fn();
+const mockClearEvents = jest.fn();
+const mockUnlockListeners = new Set<(unlocked: unknown[]) => void>();
+jest.mock("@services/events", () => ({
+  appEvents: {
+    track: (event: unknown) => mockTrack(event),
+    clear: () => mockClearEvents(),
+    onUnlock: (listener: (unlocked: unknown[]) => void) => {
+      mockUnlockListeners.add(listener);
+      return () => mockUnlockListeners.delete(listener);
+    },
+  },
 }));
 
 const mockPermission = { current: { status: "granted", canAskAgain: true } };
@@ -122,6 +139,8 @@ jest.mock("expo-maps", () => {
 });
 
 import ProfileScreen from "../app/profile";
+import AchievementsScreen from "../app/achievements";
+import { AchievementToastHost, TOAST_DURATION_MS } from "@components/AchievementToastHost";
 import SignInScreen from "../app/signin";
 import MapScreen from "../app/map";
 import Redirect from "../app/index";
@@ -133,6 +152,24 @@ const profile: interfaces.UserDataProps = {
   bio: "Volunteer",
   login: "ana",
   location: "Blumenau",
+};
+
+const ACHIEVEMENTS_RESPONSE = {
+  catalogVersion: 1,
+  points: 20,
+  achievements: [
+    { id: "welcome", points: 10, public: true, unlockedOn: "2026-12-20" },
+    { id: "guide", points: 10, public: true, unlockedOn: "2026-12-21" },
+    { id: "regular", points: 10, public: true, unlockedOn: null },
+    { id: "committed", points: 25, public: true, unlockedOn: null },
+    { id: "partner", points: 50, public: true, unlockedOn: null },
+    { id: "street_angel", points: 25, public: true, unlockedOn: null },
+    { id: "mapper", points: 50, public: true, unlockedOn: null },
+    { id: "meal_donor", points: 0, public: false, unlockedOn: "2026-12-19" },
+    { id: "shelter_builder", points: 0, public: false, unlockedOn: null },
+    { id: "first_aid", points: 0, public: false, unlockedOn: null },
+  ],
+  progress: { usageDays: 2, approvedSuggestions: 0 },
 };
 
 function renderWithContexts(
@@ -171,8 +208,17 @@ function renderWithContexts(
   };
 }
 
+async function renderProfile(auth: Partial<interfaces.AuthenticationContextProps> = {}) {
+  const result = renderWithContexts(<ProfileScreen />, auth);
+  await act(async () => {});
+  return result;
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  mockUnlockListeners.clear();
+  mockGetAchievements.mockReset();
+  mockGetAchievements.mockResolvedValue(ACHIEVEMENTS_RESPONSE);
   mockLocales.current = [{ languageCode: "en" }];
   mockPermission.current = { status: "granted", canAskAgain: true };
   mockMapProps.current = {} as MapProps;
@@ -188,9 +234,9 @@ beforeEach(() => {
 });
 
 describe("Text scaling", () => {
-  it("never turns off font scaling and never fixes a text height", () => {
+  it("never turns off font scaling and never fixes a text height", async () => {
     mockLocales.current = [{ languageCode: "pt" }];
-    renderWithContexts(<ProfileScreen />);
+    await renderProfile();
 
     for (const node of screen.UNSAFE_getAllByType(Text)) {
       expect(node.props.allowFontScaling).not.toBe(false);
@@ -201,16 +247,15 @@ describe("Text scaling", () => {
 });
 
 describe("Profile screen", () => {
-  it("shows initials when the profile has no photo", () => {
-    renderWithContexts(<ProfileScreen />);
+  it("shows initials when the profile has no photo", async () => {
+    await renderProfile();
 
     expect(screen.getByText("AS")).toBeTruthy();
     expect(screen.getByText("Ana Souza")).toBeTruthy();
-    expect(screen.getByText("5 of 15")).toBeTruthy();
   });
 
-  it("shows no sample activity or impact numbers (ADR-002)", () => {
-    renderWithContexts(<ProfileScreen />);
+  it("shows no sample activity or impact numbers (ADR-002)", async () => {
+    await renderProfile();
 
     expect(screen.queryByText("Recent activity")).toBeNull();
     expect(screen.queryByText("My impact")).toBeNull();
@@ -218,7 +263,7 @@ describe("Profile screen", () => {
   });
 
   it("revokes the server session, signs out and opens the sign-in screen", async () => {
-    const { authValue } = renderWithContexts(<ProfileScreen />);
+    const { authValue } = await renderProfile();
 
     await act(async () => {
       fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
@@ -234,7 +279,7 @@ describe("Profile screen", () => {
     mockClearSession.mockResolvedValue(false);
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     mockLocales.current = [{ languageCode: "pt" }];
-    const { authValue } = renderWithContexts(<ProfileScreen />);
+    const { authValue } = await renderProfile();
 
     await act(async () => {
       fireEvent.press(screen.getByRole("button", { name: "Sair" }));
@@ -249,7 +294,7 @@ describe("Profile screen", () => {
 
   it("deletes the account only after the confirmation", async () => {
     mockDeleteAccount.mockResolvedValue(undefined);
-    const { authValue } = renderWithContexts(<ProfileScreen />);
+    const { authValue } = await renderProfile();
 
     fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
     expect(screen.getByText("Delete your account?")).toBeTruthy();
@@ -270,7 +315,7 @@ describe("Profile screen", () => {
     mockDeleteAccount.mockResolvedValue(undefined);
     mockClearSession.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    const { authValue } = renderWithContexts(<ProfileScreen />);
+    const { authValue } = await renderProfile();
 
     fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
     const buttons = screen.getAllByRole("button", { name: "Delete account" });
@@ -295,8 +340,8 @@ describe("Profile screen", () => {
     expect(mockRouter.replace).toHaveBeenCalledWith("signin");
   });
 
-  it("cancels the deletion from the dialog", () => {
-    renderWithContexts(<ProfileScreen />);
+  it("cancels the deletion from the dialog", async () => {
+    await renderProfile();
 
     fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
     fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
@@ -309,7 +354,7 @@ describe("Profile screen", () => {
     mockDeleteAccount.mockRejectedValue(new Error("Network Error"));
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     mockLocales.current = [{ languageCode: "pt" }];
-    const { authValue } = renderWithContexts(<ProfileScreen />);
+    const { authValue } = await renderProfile();
 
     fireEvent.press(screen.getByRole("button", { name: "Excluir conta" }));
     const buttons = screen.getAllByRole("button", { name: "Excluir conta" });
@@ -328,7 +373,7 @@ describe("Profile screen", () => {
   it("asks for a new sign-in when the session ended before the deletion", async () => {
     mockDeleteAccount.mockRejectedValue(new SessionExpiredError());
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    renderWithContexts(<ProfileScreen />);
+    await renderProfile();
 
     fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
     const buttons = screen.getAllByRole("button", { name: "Delete account" });
@@ -344,8 +389,8 @@ describe("Profile screen", () => {
     );
   });
 
-  it("opens questions and answers from the help button", () => {
-    renderWithContexts(<ProfileScreen />);
+  it("opens questions and answers from the help button", async () => {
+    await renderProfile();
 
     fireEvent.press(screen.getByRole("button", { name: "Questions and answers" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("assistant");
@@ -588,5 +633,306 @@ describe("Map screen", () => {
 
     fireEvent.press(screen.getByRole("button", { name: "Open profile" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("profile");
+  });
+});
+
+function unlock(achievements: unknown[]) {
+  for (const listener of mockUnlockListeners) listener(achievements);
+}
+
+describe("Profile achievements", () => {
+  it("shows the unlocked achievements from the server, newest first", async () => {
+    await renderProfile();
+
+    expect(screen.getByText("3 of 10")).toBeTruthy();
+    const cards = screen.getAllByTestId(/^profile-achievement-/).map((card) => card.props.testID);
+    expect(cards).toEqual([
+      "profile-achievement-guide",
+      "profile-achievement-welcome",
+      "profile-achievement-meal_donor",
+    ]);
+  });
+
+  it("labels a private achievement as visible only to the user", async () => {
+    await renderProfile();
+
+    const card = screen.getByTestId("profile-achievement-meal_donor");
+    expect(within(card).getByText("Only you see this")).toBeTruthy();
+    expect(within(screen.getByTestId("profile-achievement-guide")).queryByText("Only you see this")).toBeNull();
+  });
+
+  it("opens the achievements screen from See all", async () => {
+    await renderProfile();
+
+    fireEvent.press(screen.getByRole("button", { name: "See all" }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith("achievements");
+  });
+
+  it("invites the first unlock when the user has none", async () => {
+    mockGetAchievements.mockResolvedValue({
+      ...ACHIEVEMENTS_RESPONSE,
+      points: 0,
+      achievements: ACHIEVEMENTS_RESPONSE.achievements.map((item) => ({ ...item, unlockedOn: null })),
+    });
+    mockLocales.current = [{ languageCode: "pt" }];
+    await renderProfile();
+
+    expect(screen.getByText("0 de 10")).toBeTruthy();
+    expect(screen.getByText("Nenhuma conquista ainda. Use o mapa para desbloquear a primeira.")).toBeTruthy();
+    expect(screen.queryAllByTestId(/^profile-achievement-/)).toHaveLength(0);
+  });
+
+  it("offers a retry when the achievements do not load", async () => {
+    mockGetAchievements.mockRejectedValueOnce(new Error("Network Error"));
+    await renderProfile();
+
+    expect(screen.getByText("Could not load achievements")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    });
+
+    expect(mockGetAchievements).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("3 of 10")).toBeTruthy();
+  });
+
+  it("reads the achievements again after an unlock", async () => {
+    await renderProfile();
+
+    await act(async () => unlock([{ id: "regular", points: 10, public: true }]));
+    expect(mockGetAchievements).toHaveBeenCalledTimes(2);
+  });
+
+  it("empties the event queue on sign-out", async () => {
+    await renderProfile();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
+    });
+
+    expect(mockClearEvents).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+  });
+});
+
+async function renderAchievements() {
+  const result = renderWithContexts(<AchievementsScreen />);
+  await act(async () => {});
+  return result;
+}
+
+describe("Achievements screen", () => {
+  it("shows the public points, the count and both sections", async () => {
+    await renderAchievements();
+
+    expect(screen.getByText("20 of 180 points")).toBeTruthy();
+    expect(screen.getByText("3 of 10 unlocked")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Unlocked" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Locked" })).toBeTruthy();
+    const rows = screen.getAllByTestId(/^achievement-/).map((row) => row.props.testID);
+    expect(rows.slice(0, 3)).toEqual([
+      "achievement-guide",
+      "achievement-welcome",
+      "achievement-meal_donor",
+    ]);
+    expect(rows).toHaveLength(10);
+  });
+
+  it("shows the progress of the locked achievements that count", async () => {
+    await renderAchievements();
+
+    const regular = screen.getByTestId("achievement-regular");
+    expect(within(regular).getByText("2 of 3 days")).toBeTruthy();
+    expect(within(regular).getByText("10 points")).toBeTruthy();
+    expect(within(screen.getByTestId("achievement-mapper")).getByText("0 of 3 approved")).toBeTruthy();
+    expect(within(screen.getByTestId("achievement-guide")).getByText(/^Unlocked on /)).toBeTruthy();
+  });
+
+  it("shows a private achievement with no points", async () => {
+    await renderAchievements();
+
+    const shelter = screen.getByTestId("achievement-shelter_builder");
+    expect(within(shelter).getByText("Locked")).toBeTruthy();
+    expect(within(shelter).getByText("Only you see this")).toBeTruthy();
+    expect(within(shelter).queryByText(/points/)).toBeNull();
+    expect(shelter.props.accessibilityLabel).toBe(
+      "Shelter builder. Open the details of a shelter. Locked. Only you see this."
+    );
+  });
+
+  it("uses the Portuguese copy of ADR-002", async () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    await renderAchievements();
+
+    expect(screen.getByText("20 de 180 pontos")).toBeTruthy();
+    expect(within(screen.getByTestId("achievement-guide")).getByText("Use o filtro do mapa.")).toBeTruthy();
+    expect(within(screen.getByTestId("achievement-regular")).getByText("2 de 3 dias")).toBeTruthy();
+  });
+
+  it("leaves out an id that this app version does not know", async () => {
+    mockGetAchievements.mockResolvedValue({
+      ...ACHIEVEMENTS_RESPONSE,
+      achievements: [
+        ...ACHIEVEMENTS_RESPONSE.achievements,
+        { id: "night_owl", points: 10, public: true, unlockedOn: "2026-12-21" },
+      ],
+    });
+    await renderAchievements();
+
+    expect(screen.queryByText("night_owl")).toBeNull();
+    expect(screen.getByText("3 of 10 unlocked")).toBeTruthy();
+  });
+
+  it("hides the progress of a newer catalog version", async () => {
+    mockGetAchievements.mockResolvedValue({ ...ACHIEVEMENTS_RESPONSE, catalogVersion: 2 });
+    await renderAchievements();
+
+    expect(within(screen.getByTestId("achievement-regular")).getByText("Locked")).toBeTruthy();
+    expect(screen.queryByText("2 of 3 days")).toBeNull();
+  });
+
+  it("offers a retry when the read fails", async () => {
+    mockGetAchievements.mockRejectedValueOnce(new Error("Network Error"));
+    await renderAchievements();
+
+    expect(screen.getByText("Could not load achievements")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(screen.getByText("20 of 180 points")).toBeTruthy();
+  });
+
+  it("asks for a new sign-in when the session ended", async () => {
+    mockGetAchievements.mockRejectedValue(new SessionExpiredError());
+    const { authValue } = await renderAchievements();
+
+    expect(screen.getByText("Your session ended. Sign in again to see your achievements.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Sign in" }));
+    });
+
+    expect(mockClearEvents).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
+    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+  });
+
+  it("goes back from the header", async () => {
+    await renderAchievements();
+
+    fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Map events", () => {
+  it("reports the app opening on mount and on a return to the app", async () => {
+    // jest-expo already mocks AppState; a spy would return that mock, and its
+    // restore would remove the subscription that the next tests need.
+    const addListener = AppState.addEventListener as jest.Mock;
+    await renderMap();
+    const onChange = addListener.mock.calls.find(([type]) => type === "change")?.[1] as (
+      state: string
+    ) => void;
+
+    expect(mockTrack).toHaveBeenCalledWith({ type: "app_opened" });
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+    act(() => onChange("background"));
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+    act(() => onChange("active"));
+    expect(mockTrack).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the opened place with its numeric id", async () => {
+    await renderMap();
+
+    await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
+    expect(mockTrack).toHaveBeenCalledWith({ type: "place_opened", placeId: 2 });
+  });
+
+  it("reports a filter use only when a type is selected", async () => {
+    await renderMap({ showFilter: true });
+
+    fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
+    expect(mockTrack).not.toHaveBeenCalledWith({ type: "filter_used" });
+
+    fireEvent.press(screen.getByRole("checkbox", { name: "Shelter" }));
+    fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
+    expect(mockTrack).toHaveBeenCalledWith({ type: "filter_used" });
+  });
+});
+
+describe("Achievement toast", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("shows the ADR-002 copy and the points, then leaves after 6 s", () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    render(<AchievementToastHost />);
+
+    act(() => unlock([{ id: "guide", points: 10, public: true }]));
+
+    expect(screen.getByText("Conquista desbloqueada")).toBeTruthy();
+    expect(screen.getByText("Guia: você usou o filtro do mapa")).toBeTruthy();
+    expect(screen.getByText("+10 pontos")).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith(
+      "Conquista desbloqueada. Guia: você usou o filtro do mapa. +10 pontos"
+    );
+
+    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1));
+    expect(screen.getByTestId("achievement-toast")).toBeTruthy();
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.queryByTestId("achievement-toast")).toBeNull();
+  });
+
+  it("shows a private unlock with its label and no points", () => {
+    render(<AchievementToastHost />);
+
+    act(() => unlock([{ id: "first_aid", points: 0, public: false }]));
+
+    expect(screen.getByText("First aid: you opened a hospital")).toBeTruthy();
+    expect(screen.getByText("Only you see this")).toBeTruthy();
+    expect(screen.queryByText(/points/)).toBeNull();
+  });
+
+  it("shows 2 unlocks one after the other", () => {
+    render(<AchievementToastHost />);
+
+    act(() =>
+      unlock([
+        { id: "welcome", points: 10, public: true },
+        { id: "regular", points: 10, public: true },
+      ])
+    );
+
+    expect(screen.getByText("Welcome: you signed in and opened the map")).toBeTruthy();
+    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
+    expect(screen.getByText("Regular: 3 days of app use")).toBeTruthy();
+    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
+    expect(screen.queryByTestId("achievement-toast")).toBeNull();
+  });
+
+  it("closes on a tap and shows the next unlock for its full time", () => {
+    render(<AchievementToastHost />);
+
+    act(() =>
+      unlock([
+        { id: "welcome", points: 10, public: true },
+        { id: "guide", points: 10, public: true },
+      ])
+    );
+    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1000));
+    fireEvent.press(screen.getByTestId("achievement-toast"));
+
+    expect(screen.getByText("Guide: you used the map filter")).toBeTruthy();
+    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1));
+    expect(screen.getByText("Guide: you used the map filter")).toBeTruthy();
+  });
+
+  it("ignores an id that this app version does not know", () => {
+    render(<AchievementToastHost />);
+
+    act(() => unlock([{ id: "night_owl", points: 10, public: true }]));
+    expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 });

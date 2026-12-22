@@ -10,19 +10,22 @@ import {
 import { GITHUB_TOKEN_KEY } from "@services/github-auth";
 import {
   deleteAccount,
+  getAchievements,
   postAuthenticateUser,
+  postEvent,
   postLogout,
 } from "@services/community-cares";
 
 const mockPost = jest.fn();
 const mockDelete = jest.fn();
+const mockGet = jest.fn();
 
 jest.mock("axios", () => {
   const actual = jest.requireActual("axios");
   return {
     ...actual,
     create: () => ({
-      get: jest.fn(),
+      get: (...args: unknown[]) => mockGet(...args),
       post: (...args: unknown[]) => mockPost(...args),
       delete: (...args: unknown[]) => mockDelete(...args),
     }),
@@ -250,5 +253,70 @@ describe("postLogout", () => {
 
     expect(mockPost).toHaveBeenCalledWith("/auth/logout", { refresh_token: "rt-secret" });
     expect(JSON.stringify(log.mock.calls)).not.toContain("rt-secret");
+  });
+});
+
+describe("getAchievements", () => {
+  beforeEach(async () => {
+    await saveSession({ access_token: "at-1", refresh_token: "rt-1" });
+  });
+
+  it("reads the achievements with the access token", async () => {
+    const data = { catalogVersion: 1, points: 0, achievements: [], progress: { usageDays: 0, approvedSuggestions: 0 } };
+    mockGet.mockResolvedValue({ data });
+
+    await expect(getAchievements()).resolves.toEqual(data);
+    expect(mockGet).toHaveBeenCalledWith("/me/achievements", {
+      headers: { Authorization: "Bearer at-1" },
+    });
+  });
+
+  it("logs the status only", async () => {
+    mockGet.mockRejectedValue(axiosError(500, "at-1"));
+
+    await expect(getAchievements()).rejects.toThrow();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("at-1");
+    expect(log).toHaveBeenCalledWith("Unable to read the achievements /getAchievements: 500");
+  });
+});
+
+describe("postEvent", () => {
+  beforeEach(async () => {
+    await saveSession({ access_token: "at-1", refresh_token: "rt-1" });
+  });
+
+  it("sends the event in the body with a timeout for a sleeping server", async () => {
+    mockPost.mockResolvedValue({ data: { counted: true, unlocked: [] } });
+
+    await expect(postEvent({ type: "place_opened", placeId: 7 })).resolves.toEqual({
+      counted: true,
+      unlocked: [],
+    });
+    expect(mockPost).toHaveBeenCalledWith(
+      "/me/events",
+      { type: "place_opened", placeId: 7 },
+      { headers: { Authorization: "Bearer at-1" }, timeout: 90_000 }
+    );
+  });
+
+  it("logs no place id and no token when the event fails", async () => {
+    mockPost.mockRejectedValue(
+      Object.assign(axiosError(400, "at-1"), { config: { data: '{"placeId":7}' } })
+    );
+
+    await expect(postEvent({ type: "place_opened", placeId: 7 })).rejects.toThrow();
+    const logged = JSON.stringify(log.mock.calls);
+    expect(logged).not.toContain("placeId");
+    expect(logged).not.toContain("at-1");
+    expect(log).toHaveBeenCalledWith("Unable to send the event /postEvent: 400");
+  });
+
+  it("names the network failure when no answer came", async () => {
+    mockPost.mockRejectedValue(
+      Object.assign(new Error("timeout of 90000ms exceeded"), { isAxiosError: true, code: "ECONNABORTED" })
+    );
+
+    await expect(postEvent({ type: "app_opened" })).rejects.toThrow();
+    expect(log).toHaveBeenCalledWith("Unable to send the event /postEvent: ECONNABORTED");
   });
 });

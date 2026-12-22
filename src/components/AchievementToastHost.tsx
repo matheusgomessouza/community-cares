@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useReducedMotion } from "react-native-reanimated";
+import { EyeOff, Trophy } from "lucide-react-native";
+
+import { ACHIEVEMENT_LOOK, isAchievementId } from "@constants/achievements";
+import type { UnlockedAchievement } from "@services/community-cares";
+import { appEvents } from "@services/events";
+import { useI18n } from "@i18n/index";
+import { brand, color, font, fontSize, motion, radius, shadow, space } from "@theme/tokens";
+
+// 02 Components, C10 Feedback: a toast leaves by itself after 6 s.
+export const TOAST_DURATION_MS = 6_000;
+
+export function AchievementToastHost() {
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const [queue, setQueue] = useState<UnlockedAchievement[]>([]);
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(
+    () =>
+      appEvents.onUnlock((unlocked) =>
+        setQueue((current) => [
+          ...current,
+          ...unlocked.filter((achievement) => isAchievementId(achievement.id)),
+        ])
+      ),
+    []
+  );
+
+  const shown = queue[0];
+  const look = shown && isAchievementId(shown.id) ? ACHIEVEMENT_LOOK[shown.id] : undefined;
+  const body = look ? t("toast.body", { name: t(look.name), done: t(look.done) }) : "";
+  const detail = shown
+    ? shown.public
+      ? t("toast.points", { points: shown.points })
+      : t("achievements.private")
+    : "";
+
+  useEffect(() => {
+    if (!shown) return;
+    opacity.setValue(reduceMotion ? 1 : 0);
+    if (!reduceMotion) {
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: motion.base,
+        useNativeDriver: true,
+      }).start();
+    }
+    AccessibilityInfo.announceForAccessibility(`${t("toast.title")}. ${body}. ${detail}`);
+    const timer = setTimeout(dismiss, TOAST_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+
+  function dismiss() {
+    setQueue((current) => current.slice(1));
+  }
+
+  if (!shown || !look) return null;
+
+  return (
+    <View pointerEvents="box-none" style={[styles.layer, { top: insets.top + space[2] }]}>
+      <Animated.View style={{ opacity }}>
+        <Pressable
+          testID="achievement-toast"
+          onPress={dismiss}
+          accessibilityRole="button"
+          accessibilityLabel={`${t("toast.title")}. ${body}. ${detail}`}
+          accessibilityHint={t("toast.dismissHint")}
+          style={styles.toast}
+        >
+          <View style={styles.iconCircle}>
+            <Trophy size={20} color={color.text.onAction} />
+          </View>
+          <View style={styles.text}>
+            <Text style={styles.title}>{t("toast.title")}</Text>
+            <Text style={styles.body}>{body}</Text>
+            <View style={styles.detailRow}>
+              {!shown.public && <EyeOff size={12} color={color.text.onInverse} />}
+              <Text style={styles.detail}>{detail}</Text>
+            </View>
+          </View>
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  layer: {
+    position: "absolute",
+    left: space[4],
+    right: space[4],
+    alignItems: "center",
+  },
+  toast: {
+    width: "100%",
+    maxWidth: 448,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    padding: space[3],
+    borderRadius: radius.lg,
+    backgroundColor: color.surface.inverse,
+    ...shadow,
+  },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    backgroundColor: color.action.default,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  text: {
+    flex: 1,
+    gap: 2,
+  },
+  title: {
+    fontFamily: font.bold,
+    fontSize: fontSize.caption,
+    color: brand[300],
+  },
+  body: {
+    fontFamily: font.regular,
+    fontSize: fontSize.small,
+    color: color.text.onInverse,
+  },
+  detailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1],
+  },
+  detail: {
+    fontFamily: font.regular,
+    fontSize: fontSize.caption,
+    color: color.text.onInverse,
+  },
+});
