@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import { router } from "expo-router";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AtSign, CircleHelp, EyeOff, MapPin, Medal, Trophy, type LucideIcon } from "lucide-react-native";
 
@@ -13,6 +13,7 @@ import { LeaveRankingDialog } from "@components/LeaveRankingDialog";
 import { Dialog } from "@components/ui/Dialog";
 import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { Skeleton, SkeletonBox } from "@components/ui/Skeleton";
 import { useAchievements } from "@hooks/useAchievements";
 import { monthName, useRanking } from "@hooks/useRanking";
 import { useI18n } from "@i18n/index";
@@ -151,11 +152,24 @@ export default function ProfileScreen() {
           </View>
 
           {achievements.status === "loading" && (
-            <ActivityIndicator
-              accessibilityLabel={t("achievements.loading")}
-              color={color.action.default}
-              style={styles.achievementsLoading}
-            />
+            <Skeleton
+              testID="profile-achievements-skeleton"
+              label={t("achievements.loading")}
+              style={styles.section}
+            >
+              <View style={styles.skeletonCards}>
+                {[0, 1, 2].map((index) => (
+                  <View key={index} style={styles.achievementCard}>
+                    <SkeletonBox width={56} height={56} radius={radius.full} />
+                    <SkeletonBox width={72} height={12} />
+                    <SkeletonBox width={56} height={10} />
+                  </View>
+                ))}
+              </View>
+              <View style={styles.skeletonLinkRow}>
+                <SkeletonBox width={56} height={12} />
+              </View>
+            </Skeleton>
           )}
 
           {achievements.status === "error" && (
@@ -230,11 +244,18 @@ export default function ProfileScreen() {
           <SectionTitle Icon={Medal} title={t("profile.ranking")} />
 
           {ranking.status === "loading" && (
-            <ActivityIndicator
-              accessibilityLabel={t("ranking.loading")}
-              color={color.action.default}
-              style={styles.achievementsLoading}
-            />
+            <Skeleton
+              testID="profile-ranking-skeleton"
+              label={t("ranking.loading")}
+              style={styles.section}
+            >
+              <View style={styles.skeletonLine}>
+                <SkeletonBox width="80%" height={12} />
+              </View>
+              <View style={styles.skeletonLinkRow}>
+                <SkeletonBox width={88} height={12} />
+              </View>
+            </Skeleton>
           )}
 
           {ranking.status === "error" && (
@@ -447,8 +468,21 @@ const styles = StyleSheet.create({
     marginTop: "auto",
     gap: space[2],
   },
-  achievementsLoading: {
-    alignSelf: "flex-start",
+  // The skeletons keep the height of the loaded section, so the content
+  // below does not jump when the data arrives.
+  skeletonCards: {
+    flexDirection: "row",
+    gap: space[3],
+    overflow: "hidden",
+  },
+  skeletonLine: {
+    height: 21,
+    justifyContent: "center",
+  },
+  skeletonLinkRow: {
+    minHeight: 44,
+    alignItems: "flex-end",
+    justifyContent: "center",
   },
   achievementsNote: {
     gap: space[1],
