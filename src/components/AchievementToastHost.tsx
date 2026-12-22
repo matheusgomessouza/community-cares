@@ -7,6 +7,7 @@ import { Trophy } from "lucide-react-native";
 import { ACHIEVEMENT_LOOK, isAchievementId } from "@constants/achievements";
 import type { UnlockedAchievement } from "@services/community-cares";
 import { appEvents } from "@services/events";
+import { useToastOffset } from "@services/toast-offset";
 import { useI18n } from "@i18n/index";
 import { brand, color, font, fontSize, motion, radius, shadow, space } from "@theme/tokens";
 
@@ -16,6 +17,7 @@ export const TOAST_DURATION_MS = 6_000;
 export function AchievementToastHost() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const sheetHeight = useToastOffset();
   const reduceMotion = useReducedMotion();
   const [queue, setQueue] = useState<UnlockedAchievement[]>([]);
   const opacity = useRef(new Animated.Value(0)).current;
@@ -74,7 +76,7 @@ export function AchievementToastHost() {
     <View
       testID="achievement-toast-layer"
       pointerEvents="box-none"
-      style={[styles.layer, { bottom: insets.bottom + space[4] }]}
+      style={[styles.layer, { bottom: (sheetHeight > 0 ? sheetHeight : insets.bottom) + space[4] }]}
     >
       <Animated.View style={{ opacity }}>
         <Pressable

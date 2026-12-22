@@ -148,6 +148,7 @@ import AchievementsScreen from "../app/achievements";
 import { AchievementToastHost, TOAST_DURATION_MS } from "@components/AchievementToastHost";
 import SignInScreen from "../app/signin";
 import MapScreen from "../app/map";
+import { setToastOffset, toastOffset } from "@services/toast-offset";
 import Redirect from "../app/index";
 import { SessionExpiredError } from "@services/session";
 
@@ -881,6 +882,24 @@ describe("Map events", () => {
     expect(mockTrack).toHaveBeenCalledWith({ type: "place_opened", placeId: 2 });
   });
 
+  it("lifts the toast above the open place sheet and lowers it again", async () => {
+    const view = await renderMap();
+
+    await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
+    fireEvent(screen.getByTestId("location-sheet"), "layout", {
+      nativeEvent: { layout: { height: 240 } },
+    });
+    expect(toastOffset()).toBe(240);
+
+    fireEvent.press(within(screen.getByTestId("location-sheet")).getByRole("button", { name: "Close" }));
+    expect(toastOffset()).toBe(0);
+
+    await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
+    expect(toastOffset()).toBe(240);
+    view.unmount();
+    expect(toastOffset()).toBe(0);
+  });
+
   it("reports a filter use only when a type is selected", async () => {
     await renderMap({ showFilter: true });
 
@@ -915,6 +934,19 @@ describe("Achievement toast", () => {
     expect(screen.getByTestId("achievement-toast")).toBeTruthy();
     act(() => jest.advanceTimersByTime(1));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
+  });
+
+  it("sits 16 above the place sheet while the map shows it", () => {
+    render(<AchievementToastHost />);
+    act(() => unlock([{ id: "guide", points: 10, public: true }]));
+    const bottom = () =>
+      StyleSheet.flatten(screen.getByTestId("achievement-toast-layer").props.style).bottom;
+
+    expect(bottom()).toBe(16 + 16);
+    act(() => setToastOffset(240));
+    expect(bottom()).toBe(240 + 16);
+    act(() => setToastOffset(0));
+    expect(bottom()).toBe(16 + 16);
   });
 
   it("sits at the bottom and takes at most 70% of the screen width", () => {

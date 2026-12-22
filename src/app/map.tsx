@@ -13,6 +13,7 @@ import AuthenticationContext from "@contexts/authentication";
 import * as interfaces from "@interfaces/index";
 import * as Services from "@services/index";
 import { appEvents } from "@services/events";
+import { setToastOffset } from "@services/toast-offset";
 import { Avatar } from "@components/ui/Avatar";
 import { BottomSheet } from "@components/ui/BottomSheet";
 import { Button } from "@components/ui/Button";
@@ -226,6 +227,14 @@ export default function MapScreen() {
     if (selected) appEvents.track({ type: "place_opened", placeId: selected.id });
   }, [selected?.id]);
 
+  const sheetOpen = !!selected && isLocationType(selected.type);
+
+  useEffect(() => {
+    setToastOffset(sheetOpen ? sheetHeight : 0);
+  }, [sheetOpen, sheetHeight]);
+
+  useEffect(() => () => setToastOffset(0), []);
+
   const googleMarkers = visibleLocations.map((loc) => ({
     id: String(loc.id),
     title: loc.name,
@@ -370,7 +379,7 @@ export default function MapScreen() {
         <LocateFixed size={22} color={color.action.default} />
       </Pressable>
 
-      {selected && isLocationType(selected.type) && (
+      {sheetOpen && selected && (
         <BottomSheet
           testID="location-sheet"
           title={selected.name}
