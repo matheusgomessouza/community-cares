@@ -120,7 +120,7 @@ export default function QuestionsAndAnswersScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-      <ScreenHeader title={t("assistant.title")} onBack={() => router.navigate("profile")} />
+      <ScreenHeader title={t("assistant.title")} onBack={() => router.dismissTo("/profile")} />
       <KeyboardAvoidingView
         style={styles.body}
         behavior={Platform.OS === "ios" ? "padding" : undefined}

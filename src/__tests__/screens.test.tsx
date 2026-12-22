@@ -14,7 +14,15 @@ jest.mock("expo-localization", () => ({
 
 // jest.mock factories run before the module body, so the router reads the
 // mock functions at call time and not at factory time.
-const mockRouter = { navigate: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  navigate: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+  dismissAll: jest.fn(),
+  canDismiss: jest.fn(() => true),
+};
+const mockRedirect = jest.fn();
 // The effect runs as on a focused screen; mockFocus.blur() runs the cleanup
 // that React Navigation runs when the screen loses focus.
 const mockFocus = { blur: () => undefined as void };
@@ -24,7 +32,14 @@ jest.mock("expo-router", () => {
     navigate: (...args: unknown[]) => mockRouter.navigate(...args),
     replace: (...args: unknown[]) => mockRouter.replace(...args),
     back: () => mockRouter.back(),
+    dismissTo: (...args: unknown[]) => mockRouter.dismissTo(...args),
+    dismissAll: () => mockRouter.dismissAll(),
+    canDismiss: () => mockRouter.canDismiss(),
   };
+  function Redirect({ href }: { href: string }) {
+    mockRedirect(href);
+    return null;
+  }
   function useFocusEffect(effect: () => void | (() => void)) {
     useEffect(() => {
       const cleanup = effect();
@@ -32,7 +47,7 @@ jest.mock("expo-router", () => {
       return cleanup;
     }, [effect]);
   }
-  return { router, useRouter: () => router, useFocusEffect };
+  return { router, useRouter: () => router, useFocusEffect, Redirect };
 });
 
 jest.mock("@expo/vector-icons/FontAwesome", () => {
@@ -161,7 +176,7 @@ import { AchievementToastHost, TOAST_DURATION_MS } from "@components/Achievement
 import SignInScreen from "../app/signin";
 import MapScreen from "../app/map";
 import { setToastOffset, toastOffset } from "@services/toast-offset";
-import Redirect from "../app/index";
+import LaunchScreen from "../app/index";
 import { SessionExpiredError } from "@services/session";
 
 const profile: interfaces.UserDataProps = {
@@ -291,7 +306,8 @@ describe("Profile screen", () => {
     expect(mockPostLogout).toHaveBeenCalledWith("rt-1");
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
-    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signin");
   });
 
   it("keeps the session and warns when the token stays on the device", async () => {
@@ -327,7 +343,8 @@ describe("Profile screen", () => {
     expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
-    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signin");
   });
 
   it("asks to try again when the device keeps its tokens after the deletion", async () => {
@@ -356,7 +373,8 @@ describe("Profile screen", () => {
 
     expect(mockClearSession).toHaveBeenCalledTimes(2);
     expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
-    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signin");
   });
 
   it("cancels the deletion from the dialog", async () => {
@@ -413,6 +431,14 @@ describe("Profile screen", () => {
 
     fireEvent.press(screen.getByRole("button", { name: "Questions and answers" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("assistant");
+  });
+
+  it("goes back to the map under it instead of adding a new map", async () => {
+    await renderProfile();
+
+    fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/map");
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 });
 
@@ -473,6 +499,13 @@ describe("Sign-in screen", () => {
     expect(mockSignIn).toHaveBeenCalledTimes(1);
   });
 
+  it("replaces the sign-in with the map after the sign-in", () => {
+    renderWithContexts(<SignInScreen />, { isUserAuthenticated: true });
+
+    expect(mockRouter.replace).toHaveBeenCalledWith("/map");
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
+
   it("does not show the Google button that has no sign-in flow", () => {
     renderWithContexts(<SignInScreen />);
     expect(screen.queryByText(/Google/)).toBeNull();
@@ -482,18 +515,20 @@ describe("Sign-in screen", () => {
 describe("Launch screen", () => {
   it("sends an install without a server session to the sign-in and removes its GitHub token", async () => {
     mockGetRefreshToken.mockResolvedValue(null);
-    renderWithContexts(<Redirect />);
+    renderWithContexts(<LaunchScreen />);
 
-    expect(await screen.findByText("Continue with GitHub")).toBeTruthy();
+    await act(async () => {});
+    expect(mockRedirect).toHaveBeenCalledWith("/signin");
+    expect(mockRedirect).not.toHaveBeenCalledWith("/map");
     expect(mockDeleteToken).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a signed-in install on the map", async () => {
-    mockGetLocations.mockResolvedValue({ data: { payload: [] } });
-    renderWithContexts(<Redirect />);
+    renderWithContexts(<LaunchScreen />);
 
-    expect(await screen.findByRole("button", { name: "Open profile" })).toBeTruthy();
-    expect(screen.queryByText("Continue with GitHub")).toBeNull();
+    await act(async () => {});
+    expect(mockRedirect).toHaveBeenCalledWith("/map");
+    expect(mockRedirect).not.toHaveBeenCalledWith("/signin");
     expect(mockDeleteToken).not.toHaveBeenCalled();
   });
 });
@@ -754,7 +789,8 @@ describe("Profile achievements", () => {
     });
 
     expect(mockClearEvents).toHaveBeenCalledTimes(1);
-    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signin");
   });
 });
 
@@ -857,7 +893,8 @@ describe("Achievements screen", () => {
     expect(mockClearEvents).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
-    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signin");
   });
 
   it("stays and offers a retry when the tokens stay on the device", async () => {
@@ -883,7 +920,8 @@ describe("Achievements screen", () => {
       await actions.find((action) => action.text === "Try again")?.onPress?.();
     });
     expect(mockClearSession).toHaveBeenCalledTimes(2);
-    expect(mockRouter.replace).toHaveBeenCalledWith("signin");
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signin");
   });
 
   it("goes back from the header", async () => {

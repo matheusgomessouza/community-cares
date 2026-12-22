@@ -65,7 +65,7 @@ export default function SignInScreen() {
 
   useEffect(() => {
     if (isUserAuthenticated) {
-      router.navigate("/map");
+      router.replace("/map");
     }
   }, [isUserAuthenticated, router]);
 

@@ -15,6 +15,7 @@ import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { useAchievements } from "@hooks/useAchievements";
 import { useI18n } from "@i18n/index";
 import { appEvents } from "@services/events";
+import { showSignIn } from "@services/navigation";
 import { color, font, fontSize, radius, space } from "@theme/tokens";
 
 function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
@@ -40,7 +41,7 @@ export default function ProfileScreen() {
   function leave() {
     appEvents.clear();
     setIsUserAuthenticated(false);
-    router.replace("signin");
+    showSignIn();
   }
 
   async function signOut() {
@@ -93,7 +94,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <ScreenHeader
         title={t("profile.title")}
-        onBack={() => router.navigate("map")}
+        onBack={() => router.dismissTo("/map")}
         trailing={
           <IconButton accessibilityLabel={t("profile.help")} onPress={() => router.navigate("assistant")}>
             <CircleHelp size={iconSize} color={iconColor} />

@@ -10,8 +10,12 @@ jest.mock("expo-localization", () => ({
 }));
 
 const mockNavigate = jest.fn();
+const mockDismissTo = jest.fn();
 jest.mock("expo-router", () => ({
-  router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
+  router: {
+    navigate: (...args: unknown[]) => mockNavigate(...args),
+    dismissTo: (...args: unknown[]) => mockDismissTo(...args),
+  },
 }));
 
 jest.mock("react-native-safe-area-context", () => {
@@ -88,11 +92,12 @@ describe("Questions and answers without an assistant client", () => {
     });
   });
 
-  it("goes back to the profile", () => {
+  it("goes back to the profile under it instead of adding a new profile", () => {
     render(<QuestionsAndAnswersScreen />);
 
     fireEvent.press(screen.getByRole("button", { name: "Back" }));
-    expect(mockNavigate).toHaveBeenCalledWith("profile");
+    expect(mockDismissTo).toHaveBeenCalledWith("/profile");
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
 

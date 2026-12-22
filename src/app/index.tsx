@@ -1,12 +1,11 @@
 import { useContext, useEffect, useState } from "react";
+import { Redirect } from "expo-router";
 
-import SignInScreen from "./signin";
-import MapScreen from "./map";
 import AuthenticationContext from "@contexts/authentication";
 import { deleteGithubToken } from "@services/github-auth";
 import { getRefreshToken } from "@services/session";
 
-export default function Redirect() {
+export default function LaunchScreen() {
   const { isUserAuthenticated } = useContext(AuthenticationContext);
   const [hasToken, setHasToken] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -34,5 +33,8 @@ export default function Redirect() {
   if (isLoading) {
     return null;
   }
-  return hasToken ? <MapScreen /> : <SignInScreen />;
+  // A screen drawn here would stay under the next route: the map of the
+  // launch and the map of the sign-in were both mounted, each with its own
+  // filter sheet. The redirect replaces this route.
+  return <Redirect href={hasToken ? "/map" : "/signin"} />;
 }
