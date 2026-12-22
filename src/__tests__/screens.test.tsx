@@ -917,6 +917,19 @@ describe("Achievement toast", () => {
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 
+  it("sits at the bottom and takes at most 70% of the screen width", () => {
+    render(<AchievementToastHost />);
+
+    act(() => unlock([{ id: "guide", points: 10, public: true }]));
+
+    const layer = StyleSheet.flatten(screen.getByTestId("achievement-toast-layer").props.style);
+    expect(layer.top).toBeUndefined();
+    expect(typeof layer.bottom).toBe("number");
+    const toast = StyleSheet.flatten(screen.getByTestId("achievement-toast").props.style);
+    expect(toast.maxWidth).toBe("70%");
+    expect(toast.width).toBeUndefined();
+  });
+
   it("shows and speaks a private unlock with no name, no action and no points", () => {
     mockLocales.current = [{ languageCode: "pt" }];
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");

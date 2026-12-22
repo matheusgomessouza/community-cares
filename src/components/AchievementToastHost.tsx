@@ -71,7 +71,11 @@ export function AchievementToastHost() {
   if (!shown || !look) return null;
 
   return (
-    <View pointerEvents="box-none" style={[styles.layer, { top: insets.top + space[2] }]}>
+    <View
+      testID="achievement-toast-layer"
+      pointerEvents="box-none"
+      style={[styles.layer, { bottom: insets.bottom + space[4] }]}
+    >
       <Animated.View style={{ opacity }}>
         <Pressable
           testID="achievement-toast"
@@ -102,9 +106,10 @@ const styles = StyleSheet.create({
     right: space[4],
     alignItems: "center",
   },
+  // The owner asked for a small toast at the bottom, so it covers less of the
+  // map than a full-width bar under the status bar.
   toast: {
-    width: "100%",
-    maxWidth: 448,
+    maxWidth: "70%",
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
@@ -122,7 +127,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   text: {
-    flex: 1,
+    flexShrink: 1,
     gap: 2,
   },
   title: {
