@@ -7,7 +7,7 @@ import { SessionExpiredError } from "./session";
 // and a 502 or a timeout during the wake is not a refused event.
 export const RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
 
-// The app sends at most 1 event per place and 1 app_opened per day, so a long
+// The app sends at most 1 event per place and 1 app_opened per Brazil day, so a long
 // queue means that the server is down. The queue is in memory only: a place
 // id on the disk would tell who looks for aid.
 export const MAX_PENDING = 20;
@@ -23,8 +23,15 @@ function isRetryable(error: unknown) {
   return status === undefined || status === 429 || status >= 500;
 }
 
-function localDay(now: Date) {
-  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+// The server counts a day of use in America/Sao_Paulo. The app must split
+// the days at the same hour: a phone in another zone that keyed by its own
+// day would skip the Brazil day that starts while the app stays open. Brazil
+// has no daylight saving time since 2019, so UTC-3 is the Brazil day, and
+// Hermes needs no time zone data for it.
+const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+export function brazilDay(now: Date) {
+  return new Date(now.getTime() - BRAZIL_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 export function createEventQueue(
@@ -46,7 +53,7 @@ export function createEventQueue(
   const listeners = new Set<UnlockListener>();
 
   function onceKey(event: AppEvent) {
-    if (event.type === "app_opened") return `app_opened:${localDay(now())}`;
+    if (event.type === "app_opened") return `app_opened:${brazilDay(now())}`;
     if (event.type === "place_opened") return `place_opened:${event.placeId}`;
     return null;
   }
@@ -59,7 +66,10 @@ export function createEventQueue(
     const key = onceKey(event);
     if (key && sent.has(key)) return;
     if (pending.some((item) => sameEvent(item, event))) return;
-    if (pending.length >= MAX_PENDING) return;
+    if (pending.length >= MAX_PENDING) {
+      console.warn(`The event queue is full: ${MAX_PENDING} events wait for the server`);
+      return;
+    }
     pending.push(event);
     void run();
   }

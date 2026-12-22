@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders } from "axios";
 
 import type { AppEvent, EventResponse } from "@services/community-cares";
-import { createEventQueue, MAX_PENDING, RETRY_DELAYS_MS } from "@services/event-queue";
+import { brazilDay, createEventQueue, MAX_PENDING, RETRY_DELAYS_MS } from "@services/event-queue";
 import { SessionExpiredError } from "@services/session";
 
 function httpError(status: number) {
@@ -30,7 +30,7 @@ function deferred<T>() {
 
 const ok = (unlocked: EventResponse["unlocked"] = []): EventResponse => ({ counted: true, unlocked });
 
-function setup(day = new Date(2026, 11, 21, 10)) {
+function setup(day = new Date("2026-12-21T13:00:00Z")) {
   const send = jest.fn<Promise<EventResponse>, [AppEvent]>(async () => ok());
   const timers: Array<{ run: () => void; delay: number; cancelled: boolean }> = [];
   const clock = { now: day };
@@ -79,7 +79,7 @@ describe("createEventQueue", () => {
     ]);
   });
 
-  it("sends 1 app_opened per local day", async () => {
+  it("sends 1 app_opened per Brazil day", async () => {
     const { send, queue, clock } = setup();
 
     queue.track({ type: "app_opened" });
@@ -88,10 +88,31 @@ describe("createEventQueue", () => {
     await flush();
     expect(send).toHaveBeenCalledTimes(1);
 
-    clock.now = new Date(2026, 11, 22, 0, 5);
+    clock.now = new Date("2026-12-22T03:05:00Z");
     queue.track({ type: "app_opened" });
     await flush();
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("splits the days at midnight in Brazil, as the server does, in any phone zone", async () => {
+    const { send, queue, clock } = setup(new Date("2026-12-21T23:00:00Z"));
+
+    queue.track({ type: "app_opened" });
+    await flush();
+    clock.now = new Date("2026-12-22T02:59:00Z");
+    queue.track({ type: "app_opened" });
+    await flush();
+    expect(send).toHaveBeenCalledTimes(1);
+
+    clock.now = new Date("2026-12-22T03:00:00Z");
+    queue.track({ type: "app_opened" });
+    await flush();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("matches the server Brazil date at the day boundary", () => {
+    expect(brazilDay(new Date("2026-12-22T02:59:59Z"))).toBe("2026-12-21");
+    expect(brazilDay(new Date("2026-12-22T03:00:00Z"))).toBe("2026-12-22");
   });
 
   it("sends 1 place_opened per place", async () => {
@@ -268,14 +289,19 @@ describe("createEventQueue", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("stops at the pending limit while the server is down", async () => {
+  it("stops at the pending limit while the server is down, with a log and no place id", async () => {
     const { send, queue } = setup();
     send.mockReturnValue(new Promise(() => undefined));
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
 
     for (let id = 1; id <= MAX_PENDING + 5; id++) {
       queue.track({ type: "place_opened", placeId: id });
     }
 
     expect(queue.pendingCount()).toBe(MAX_PENDING);
+    expect(warn).toHaveBeenCalledTimes(5);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("placeId");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("21");
+    warn.mockRestore();
   });
 });
