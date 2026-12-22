@@ -1288,7 +1288,7 @@ describe("Ranking screen", () => {
     );
   });
 
-  it("fills the row of the person and the podium circles", async () => {
+  it("fills the row of the person and the podium circles, with a divider under each row but the last", async () => {
     mockGetRanking.mockResolvedValue(
       rankingResponse(
         {},
@@ -1315,6 +1315,12 @@ describe("Ranking screen", () => {
     expect(fill("ranking-row-enzo-position")).toBe(color.surface.sunken);
     // The own row already has the brand tint, so its podium circle is white.
     expect(fill("ranking-row-ana.lima-position")).toBe(color.surface.raised);
+
+    const divider = (testID: string) =>
+      StyleSheet.flatten(screen.getByTestId(testID).props.style).borderBottomWidth;
+    expect(divider("ranking-row-bia.costa")).toBe(1);
+    expect(divider("ranking-row-enzo")).toBe(1);
+    expect(divider("ranking-row-fabi")).toBeUndefined();
   });
 
   it("tells a person in the ranking with no points that the month has none yet", async () => {
