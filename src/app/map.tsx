@@ -1,9 +1,9 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { router } from "expo-router";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { router, useFocusEffect } from "expo-router";
 import { useImage } from "expo-image";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps } from "expo-maps";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { LocateFixed, MapPin as MapPinIcon, MapPinOff, Phone, SlidersHorizontal } from "lucide-react-native";
@@ -12,6 +12,8 @@ import UsabilityContext from "@contexts/usability";
 import AuthenticationContext from "@contexts/authentication";
 import * as interfaces from "@interfaces/index";
 import * as Services from "@services/index";
+import { appEvents } from "@services/events";
+import { setToastOffset } from "@services/toast-offset";
 import { Avatar } from "@components/ui/Avatar";
 import { BottomSheet } from "@components/ui/BottomSheet";
 import { Button } from "@components/ui/Button";
@@ -92,8 +94,17 @@ export default function MapScreen() {
   const watcher = useRef<Location.LocationSubscription | null>(null);
   const mounted = useRef(true);
   const startRequest = useRef<Promise<boolean> | null>(null);
+  const mapLoaded = useRef(Platform.OS !== "android");
+  const pendingCamera = useRef<[number, number, number] | null>(null);
 
   function moveCamera(latitude: number, longitude: number, zoom = FOCUS_ZOOM) {
+    // The Google map has no camera until it loads, and expo-maps drops the
+    // promise of its camera call. A move before the load ends as an uncaught
+    // "cameraState has not been initialized", so the last move waits for it.
+    if (!mapLoaded.current) {
+      pendingCamera.current = [latitude, longitude, zoom];
+      return;
+    }
     const camera = { coordinates: { latitude, longitude }, zoom };
     const move: unknown =
       Platform.OS === "android"
@@ -106,6 +117,13 @@ export default function MapScreen() {
     // or a map gesture cancels the running animation, and that promise then
     // rejects with "Animation cancelled". The newer move wins; nothing to undo.
     Promise.resolve(move).catch(() => undefined);
+  }
+
+  function onMapLoaded() {
+    mapLoaded.current = true;
+    const pending = pendingCamera.current;
+    pendingCamera.current = null;
+    if (pending) moveCamera(...pending);
   }
 
   // Mount and the locate button can both ask before the first GPS fix. One
@@ -190,9 +208,16 @@ export default function MapScreen() {
     getAllLocations();
     getGitHubUserData();
     startWatchingLocation();
+    // The queue sends 1 app_opened per day, so a return to the app on a new
+    // day counts that day of use too.
+    appEvents.track({ type: "app_opened" });
+    const appState = AppState.addEventListener("change", (next) => {
+      if (next === "active") appEvents.track({ type: "app_opened" });
+    });
     return () => {
       mounted.current = false;
       watcher.current?.remove();
+      appState.remove();
     };
   }, []);
 
@@ -213,6 +238,21 @@ export default function MapScreen() {
   );
 
   const selected = visibleLocations.find((loc) => String(loc.id) === selectedId);
+
+  useEffect(() => {
+    if (selected) appEvents.track({ type: "place_opened", placeId: selected.id });
+  }, [selected?.id]);
+
+  const sheetOpen = !!selected && isLocationType(selected.type);
+
+  // The map stays mounted under the profile, so the toast must drop back to
+  // the bottom when the map loses focus, not only when it unmounts.
+  useFocusEffect(
+    useCallback(() => {
+      setToastOffset(sheetOpen ? sheetHeight : 0);
+      return () => setToastOffset(0);
+    }, [sheetOpen, sheetHeight])
+  );
 
   const googleMarkers = visibleLocations.map((loc) => ({
     id: String(loc.id),
@@ -257,6 +297,7 @@ export default function MapScreen() {
   }
 
   function applyFilters() {
+    if (draftFilters.length > 0) appEvents.track({ type: "filter_used" });
     setSelectedFilters(draftFilters);
     setSelectedId(null);
     setShowFilter(false);
@@ -285,6 +326,7 @@ export default function MapScreen() {
           uiSettings={{ ...mapUiSettings, zoomControlsEnabled: false, mapToolbarEnabled: false }}
           onMarkerClick={onMarkerClick}
           onMapClick={() => setSelectedId(null)}
+          onMapLoaded={onMapLoaded}
         />
       ) : (
         <AppleMaps.View
@@ -357,7 +399,7 @@ export default function MapScreen() {
         <LocateFixed size={22} color={color.action.default} />
       </Pressable>
 
-      {selected && isLocationType(selected.type) && (
+      {sheetOpen && selected && (
         <BottomSheet
           testID="location-sheet"
           title={selected.name}

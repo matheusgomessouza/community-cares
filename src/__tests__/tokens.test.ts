@@ -1,4 +1,4 @@
-import { color } from "@theme/tokens";
+import { brand, color } from "@theme/tokens";
 
 function luminance(hex: string) {
   const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -27,6 +27,8 @@ const TEXT_PAIRS: Array<[string, string, string]> = [
   ["danger icon on danger", color.status.danger.onSubtle, color.status.danger.subtle],
   ["on-action on danger button", color.text.onAction, color.status.danger.default],
   ["on-action on pressed danger button", color.text.onAction, color.status.danger.onSubtle],
+  ["toast title on inverse", brand[300], color.surface.inverse],
+  ["toast text on inverse", color.text.onInverse, color.surface.inverse],
 ];
 
 describe("color tokens", () => {
@@ -36,5 +38,13 @@ describe("color tokens", () => {
 
   it("keeps the input border at 3:1 for non-text contrast", () => {
     expect(contrast(color.border.strong, color.surface.raised)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps the progress fill at 3:1 against its track", () => {
+    expect(contrast(color.action.default, color.surface.sunken)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps the locked achievement icon at 3:1 on its circle", () => {
+    expect(contrast(color.text.secondary, color.surface.sunken)).toBeGreaterThanOrEqual(3);
   });
 });

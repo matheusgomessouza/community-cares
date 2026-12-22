@@ -42,9 +42,11 @@ All colors come from `src/theme/tokens.ts`. A screen never uses a hex value.
 | `text.secondary` | `#756A5E` | Supporting text (5.28:1) |
 | `text.disabled` | `#AD9F92` | Disabled labels only |
 | `text.onAction` | `#FFFFFF` | Text on `action.default` (5.18:1) |
+| `text.onInverse` | `#F2EDE8` | Text on `surface.inverse` (15.57:1): the toast body |
 | `action.default` | `#C2410C` | Primary buttons, links, pins |
 | `action.pressed` | `#7C2D12` | Pressed primary button |
 | `action.subtle` | `#FEEBD9` | Chip background |
+| `brand.300` | `#FBB97F` | Toast title on `surface.inverse` only (10.65:1). Never on a light surface. |
 | `brand.500` | `#EB841A` | Logo mark only. Never text, never a button fill. |
 | `status.success` | `#15803D` / subtle `#ECFDF3` / on-subtle `#166534` | Success |
 | `status.warning` | `#B45309` / subtle `#FFFBEB` / on-subtle `#92400E` | Warnings, missing location |
@@ -118,7 +120,12 @@ to false. Layouts must still work at 200 % text size.
 | Suggestion chip | Height 44 minimum, radius `full`, side padding 14, gap 8, `surface.raised`, border 1 `border.strong`, icon 18 `text.secondary`, label 14/500 `text.primary`. Pressed fill `neutral.200`. The label wraps; the chip grows. |
 | Chat bubble | Max width 85 % of the row, padding 12/14, radius `lg`. Assistant: left, `surface.raised`, border `border.default`, a 2 px corner (`sm`) at the top left. User: right, `surface.brandTint`, a 2 px corner at the top right. Text 15 `text.primary`, line height 22, selectable, plain text only. |
 | Composer | Pinned to the bottom above the keyboard, `surface.raised`, top border `border.default`, padding 8/12 plus the bottom safe area. Text box: radius `md`, border 1 `border.strong` (focus 2 `border.focus`), min height 48, max 5 lines, text 16. Send button: 44 round, `action.default` fill, white `send-horizontal` 20; `surface.sunken` with `text.disabled` icon when the box is empty or a reply is pending. Counter 12 `text.secondary` from 80 % of the limit. |
-| Achievement card | Card 128 wide, 56 px icon circle, title 13/700, date 12 `text.secondary`. |
+| Achievement card | Card 128 wide, 56 px icon circle, title 13/700, date 12 `text.secondary`. A private achievement adds `eye-off` 12 and "Only you see this" 12 `text.secondary` under the date. |
+| Achievement row | Card with a 48 icon circle and a text column. Unlocked: `surface.brandTint` circle, icon 24 `action.default`. Locked: `surface.sunken` circle, icon 24 `text.secondary`, and a 20 round `lock` badge (`surface.raised`, border `border.default`) at the bottom right. Name 16/700, criterion 14 `text.secondary`, then a meta line that wraps: the status 12 `text.secondary` ("Unlocked on {date}", "2 of 3 days" or "Locked") and the reward badge. |
+| Reward badge | Radius `full`, padding 2/8, label 12/600. Public: `surface.brandTint` with `action.default` ("10 points"). Private: `surface.sunken` with `text.secondary`, `eye-off` 12 and "Only you see this". Never shows points for a private achievement. |
+| Progress bar | Height 6, radius `full`, track `surface.sunken`, fill `action.default` (4.45:1). Only on a locked achievement with a count (days of use, approved places). The status text repeats the numbers, so the bar is never the only signal. |
+| Achievement toast | `surface.inverse`, radius `lg`, padding 12, gap 12, shadow. Icon circle 40 `action.default` with a white `trophy` 20. Title "Achievement unlocked" 12/700 `brand.300`, body "{name}: {what you did}" 14 `text.onInverse`, then "+10 points" 12 `text.onInverse`. A private achievement shows the body "New private achievement. See your profile." and no points line: the toast never names an aid achievement or its action. Width fits the text, at most 70% of the screen width. |
+| Text link | Label 14/700 `action.default`, underlined, 44 px touch target. Used for "See all" and "Try again" on the profile. |
 
 ## Screens
 
@@ -132,7 +139,11 @@ to false. Layouts must still work at 200 % text size.
 | Map — location selected | Mobile · Mapa — local selecionado | Bottom sheet with name, type badge, address and phone. |
 | Map — filter | Mobile · Mapa — filtro | Sheet scrim, sheet with 4 filter rows, "Clear" (ghost) and "Show on map" (primary). The choice applies on "Show on map". |
 | Map — no location | Mobile · Mapa — sem localização | Warning alert under the top bar with "Allow location". |
-| Profile | Mobile · Perfil | Header with back and help, avatar with initials, achievements scroller, sign-out button (secondary), "Delete account" (ghost). ADR-002 removed the sample recent activity and the sample impact card. |
+| Profile | Mobile · Perfil | Header with back and help, avatar with initials, achievements section, sign-out button (secondary), "Delete account" (ghost). ADR-002 removed the sample recent activity and the sample impact card. |
+| Profile — achievements | Mobile · Perfil | The section reads `GET /me/achievements`. The header shows "{unlocked} of {total}". The scroller shows the unlocked achievements, newest first; the "See all" link opens the Achievements screen. No unlock: the text "No achievements yet. Use the map to unlock the first one." Loading: a spinner. Failure: "Could not load achievements" and "Try again". |
+| Achievements | Not in the `.pen` yet (this file defines it) | Header with back, title "Achievements". A summary card: trophy circle 56, "{points} of 180 points" 20/700, "{unlocked} of {total} unlocked" and "Private achievements give no points." 12 `text.secondary`. Then the "Unlocked" section (newest first) and the "Locked" section (catalog order), with 1 achievement row each. |
+| Achievements — states | Same | Loading: a spinner. Failure: danger alert "Could not load achievements" with "Try again". Ended session: warning alert "Sign in again" with "Sign in", which removes the session and opens the sign-in screen. |
+| Achievement toast | Component "Achievement Toast" (02 Components, C14) | Shows on any screen when the server answers an event with an unlock. It sits at the bottom, centered, 16 above the safe area. If the map shows the sheet of a place, the toast sits 16 above that sheet. It leaves after 6 s or on a tap. 2 unlocks show one after the other. The fade-in uses `motion.base`; with "reduce motion" it appears at once. |
 | Profile — delete account | Not in the `.pen` yet (this file defines it) | Dialog: "Delete your account?", text that the account and all its data go away and that the GitHub account does not change. Actions: "Delete account" (danger; "Deleting…" with a spinner while it runs) and "Cancel" (ghost). A failure shows a native alert and keeps the session. If the server deletes the account but the device keeps its tokens, a native alert ("Account deleted") offers "Try again" and "Close". |
 | Questions and answers | Not in the `.pen` yet (this file defines it) | Replaces the FAQ screen (ADR-001). Header with back, title "Perguntas e respostas". The conversation scrolls: an assistant greeting bubble, the "Common questions" chips (the 5 approved FAQ questions), then the messages. The composer sits at the bottom. |
 | Q&A — assistant off | Same | No assistant client exists yet. A chip shows the question and its approved FAQ answer at once; nothing leaves the phone. The composer is disabled and shows the hint "The AI assistant is coming soon". No privacy notice, because nothing is sent. |
@@ -149,6 +160,8 @@ to false. Layouts must still work at 200 % text size.
 - Dialogs and sheets move focus inside when they open and return it when they
   close. Screen-reader users can close them.
 - Status is never shown by color alone: every status has text or an icon.
+- A locked achievement has the `lock` badge and the status text. The row reads as one element: name, criterion, status and reward.
+- The toast is announced to the screen reader when it appears, and its label has the title, the body and the reward. For a private achievement the label has the generic body only, because other people can hear it. The same unlock stays on the profile and the Achievements screen, so the 6 s limit hides no information.
 - Chat: each bubble reads its author first ("You said", "Community Cares
   answered"). A new answer and the error alert are announced as a polite live
   region. Sending keeps the keyboard focus in the composer.
@@ -162,9 +175,11 @@ to false. Layouts must still work at 200 % text size.
 
 ## Out of scope for this file
 
-- The `.pen` frame of the Questions and answers screen. This file defines the
-  screen until the frame exists; the frame must follow this file.
+- The `.pen` frames of the Questions and answers screen and the Achievements
+  screen. This file defines those screens until the frames exist; the frames
+  must follow this file.
 - The assistant client, the server route and the OpenRouter configuration
   (ADR-001). The screen runs without them.
-- Data behind the profile achievements: this file defines
-  the look only.
+- A toast for an unlock that the server grants without an app event (an
+  approved suggestion). That unlock shows on the next read of the profile.
+- The ranking screen (ADR-002, PR 6).

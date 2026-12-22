@@ -1,19 +1,8 @@
 import { useContext, useState } from "react";
 import { router } from "expo-router";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  AtSign,
-  BriefcaseMedical,
-  CircleHelp,
-  Footprints,
-  HousePlus,
-  MapPin,
-  Signpost,
-  Trophy,
-  Utensils,
-  type LucideIcon,
-} from "lucide-react-native";
+import { AtSign, CircleHelp, EyeOff, MapPin, Trophy, type LucideIcon } from "lucide-react-native";
 
 import AuthenticationContext from "@contexts/authentication";
 import { clearSession, getRefreshToken, SessionExpiredError } from "@services/session";
@@ -23,20 +12,10 @@ import { Button } from "@components/ui/Button";
 import { Dialog } from "@components/ui/Dialog";
 import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
-import { useI18n, type MessageKey } from "@i18n/index";
+import { useAchievements } from "@hooks/useAchievements";
+import { useI18n } from "@i18n/index";
+import { appEvents } from "@services/events";
 import { color, font, fontSize, radius, space } from "@theme/tokens";
-
-// The achievements are fixed sample data until the achievements endpoint
-// exists (ADR-002, PR 4 of the plan).
-const ACHIEVEMENTS: Array<{ key: MessageKey; date: string; Icon: LucideIcon }> = [
-  { key: "achievement.streetAngel", date: "2026-04-24", Icon: Footprints },
-  { key: "achievement.guide", date: "2026-05-21", Icon: Signpost },
-  { key: "achievement.firstAid", date: "2026-05-24", Icon: BriefcaseMedical },
-  { key: "achievement.shelterBuilder", date: "2026-08-21", Icon: HousePlus },
-  { key: "achievement.mealDonor", date: "2026-09-02", Icon: Utensils },
-];
-const ACHIEVEMENTS_TOTAL = 15;
-
 
 function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
   return (
@@ -54,8 +33,12 @@ export default function ProfileScreen() {
   const { t, formatDate } = useI18n();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const { state: achievements, reload: reloadAchievements } = useAchievements();
 
+  // A pending event belongs to this account; the next account on the device
+  // must not send it.
   function leave() {
+    appEvents.clear();
     setIsUserAuthenticated(false);
     router.replace("signin");
   }
@@ -147,30 +130,90 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <SectionTitle Icon={Trophy} title={t("profile.achievements")} />
-            <Text style={styles.sectionMeta}>
-              {t("profile.achievementsCount", {
-                done: ACHIEVEMENTS.length,
-                total: ACHIEVEMENTS_TOTAL,
-              })}
-            </Text>
+            {achievements.status === "ready" && (
+              <Text style={styles.sectionMeta}>
+                {t("profile.achievementsCount", {
+                  done: achievements.view.unlocked.length,
+                  total: achievements.view.total,
+                })}
+              </Text>
+            )}
           </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.achievements}
-          >
-            {ACHIEVEMENTS.map(({ key, date, Icon }) => (
-              <View key={key} style={styles.achievementCard} accessible>
-                <View style={styles.achievementIcon}>
-                  <Icon size={28} color={color.action.default} />
-                </View>
-                <Text style={styles.achievementTitle} numberOfLines={2}>
-                  {t(key)}
-                </Text>
-                <Text style={styles.secondarySmall}>{formatDate(date)}</Text>
-              </View>
-            ))}
-          </ScrollView>
+
+          {achievements.status === "loading" && (
+            <ActivityIndicator
+              accessibilityLabel={t("achievements.loading")}
+              color={color.action.default}
+              style={styles.achievementsLoading}
+            />
+          )}
+
+          {achievements.status === "error" && (
+            <View style={styles.achievementsNote}>
+              <Text style={styles.secondarySmall}>{t("achievements.loadFailedTitle")}</Text>
+              <Pressable
+                onPress={reloadAchievements}
+                accessibilityRole="button"
+                style={styles.linkTarget}
+              >
+                <Text style={styles.link}>{t("common.retry")}</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {achievements.status === "expired" && (
+            <Text style={styles.secondarySmall}>{t("achievements.sessionEndedBody")}</Text>
+          )}
+
+          {achievements.status === "ready" && achievements.view.unlocked.length === 0 && (
+            <Text style={styles.secondarySmall}>{t("achievements.empty")}</Text>
+          )}
+
+          {achievements.status === "ready" && achievements.view.unlocked.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.achievements}
+            >
+              {achievements.view.unlocked.map((item) => {
+                const { Icon } = item.look;
+                return (
+                  <View
+                    key={item.id}
+                    testID={`profile-achievement-${item.id}`}
+                    style={styles.achievementCard}
+                    accessible
+                  >
+                    <View style={styles.achievementIcon}>
+                      <Icon size={28} color={color.action.default} />
+                    </View>
+                    <Text style={styles.achievementTitle} numberOfLines={2}>
+                      {t(item.look.name)}
+                    </Text>
+                    {!!item.unlockedOn && (
+                      <Text style={styles.secondarySmall}>{formatDate(item.unlockedOn)}</Text>
+                    )}
+                    {!item.public && (
+                      <View style={styles.privateRow}>
+                        <EyeOff size={12} color={color.text.secondary} />
+                        <Text style={styles.privateLabel}>{t("achievements.private")}</Text>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </ScrollView>
+          )}
+
+          {achievements.status === "ready" && (
+            <Pressable
+              onPress={() => router.navigate("achievements")}
+              accessibilityRole="button"
+              style={styles.linkTarget}
+            >
+              <Text style={styles.link}>{t("profile.seeAll")}</Text>
+            </Pressable>
+          )}
         </View>
 
         <View style={styles.accountActions}>
@@ -308,5 +351,35 @@ const styles = StyleSheet.create({
   },
   accountActions: {
     gap: space[2],
+  },
+  achievementsLoading: {
+    alignSelf: "flex-start",
+  },
+  achievementsNote: {
+    gap: space[1],
+  },
+  privateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1],
+  },
+  privateLabel: {
+    fontFamily: font.regular,
+    fontSize: fontSize.caption,
+    color: color.text.secondary,
+    textAlign: "center",
+    flexShrink: 1,
+  },
+  // The link text is small; the pressable keeps the 44 px touch target.
+  linkTarget: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  link: {
+    fontFamily: font.bold,
+    fontSize: fontSize.small,
+    color: color.action.default,
+    textDecorationLine: "underline",
   },
 });

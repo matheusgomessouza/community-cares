@@ -2,7 +2,8 @@ import axios from "axios";
 import {
   getAccessToken,
   getRefreshToken,
-  saveSession,
+  saveRefreshedSession,
+  sessionEpoch,
   SessionExpiredError,
   type ServerSession,
 } from "./session";
@@ -66,15 +67,21 @@ function isAccountMissing(error: unknown) {
   );
 }
 
-let refreshing: Promise<string> | null = null;
+let refreshing: { epoch: number; promise: Promise<string> } | null = null;
 
 // The server rotates the refresh token: a 2nd refresh with the same token
-// gets 401 and would end the session. Parallel 401s share 1 refresh.
-function refreshAccessToken(): Promise<string> {
-  refreshing ??= (async () => {
+// gets 401 and would end the session. Parallel 401s of 1 session share 1
+// refresh; a call of the next session never joins it.
+function refreshAccessToken(epoch: number): Promise<string> {
+  // A late 401 of the previous account stops here. It must not replace the
+  // shared refresh of the current account, or the next 401 of that account
+  // would send the same refresh token a 2nd time and get 401.
+  if (sessionEpoch() !== epoch) return Promise.reject(new SessionExpiredError());
+  if (refreshing?.epoch === epoch) return refreshing.promise;
+  const promise = (async () => {
     try {
       const refreshToken = await getRefreshToken();
-      if (!refreshToken) throw new SessionExpiredError();
+      if (!refreshToken || sessionEpoch() !== epoch) throw new SessionExpiredError();
       let response;
       try {
         response = await communityCaresServerInstance.post<ServerSession>("/auth/refresh", {
@@ -84,19 +91,32 @@ function refreshAccessToken(): Promise<string> {
         if (isUnauthorized(error)) throw new SessionExpiredError();
         throw error;
       }
-      if (!(await saveSession(response.data))) throw new SessionExpiredError();
+      const saved = await saveRefreshedSession(epoch, refreshToken, response.data);
+      if (!saved || sessionEpoch() !== epoch) {
+        // A sign-out or a new sign-in came while the refresh ran. The server
+        // already rotated the pair, and only this answer holds the new
+        // refresh token, so the app revokes it instead of keeping a live
+        // session that nobody can end.
+        if (response.data?.refresh_token) postLogout(response.data.refresh_token);
+        throw new SessionExpiredError();
+      }
       return response.data.access_token;
     } finally {
-      refreshing = null;
+      if (refreshing?.promise === promise) refreshing = null;
     }
   })();
-  return refreshing;
+  refreshing = { epoch, promise };
+  return promise;
 }
 
+// The epoch defaults to the session of the moment of the call. The event
+// queue passes the epoch of the moment of the user action instead.
 async function withSession<T>(
-  call: (headers: { Authorization: string }) => Promise<T>
+  call: (headers: { Authorization: string }) => Promise<T>,
+  epoch: number = sessionEpoch()
 ): Promise<T> {
   const accessToken = await getAccessToken();
+  if (sessionEpoch() !== epoch) throw new SessionExpiredError();
   if (accessToken) {
     try {
       return await call({ Authorization: `Bearer ${accessToken}` });
@@ -106,7 +126,8 @@ async function withSession<T>(
       if (!isUnauthorized(error)) throw error;
     }
   }
-  const freshToken = await refreshAccessToken();
+  const freshToken = await refreshAccessToken(epoch);
+  if (sessionEpoch() !== epoch) throw new SessionExpiredError();
   try {
     return await call({ Authorization: `Bearer ${freshToken}` });
   } catch (error) {
@@ -141,4 +162,73 @@ export function postLogout(refreshToken: string): void {
         `Unable to revoke the session /postLogout: ${axios.isAxiosError(error) ? error.response?.status : "unexpected error"}`
       );
     });
+}
+
+export interface AchievementState {
+  id: string;
+  points: number;
+  public: boolean;
+  unlockedOn: string | null;
+}
+
+export interface AchievementsResponse {
+  catalogVersion: number;
+  points: number;
+  achievements: AchievementState[];
+  progress: { usageDays: number; approvedSuggestions: number };
+}
+
+export type AppEvent =
+  | { type: "app_opened" }
+  | { type: "filter_used" }
+  | { type: "place_opened"; placeId: number };
+
+export interface UnlockedAchievement {
+  id: string;
+  points: number;
+  public: boolean;
+}
+
+export interface EventResponse {
+  counted: boolean;
+  unlocked: UnlockedAchievement[];
+}
+
+export async function getAchievements(): Promise<AchievementsResponse> {
+  try {
+    const response = await withSession((headers) =>
+      communityCaresServerInstance.get<AchievementsResponse>("/me/achievements", { headers })
+    );
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      console.error(`Unable to read the achievements /getAchievements: ${error.response?.status}`);
+    }
+    throw error;
+  }
+}
+
+// Render wakes the free server in about 1 minute, and the request waits for
+// it. A dead connection must not keep the event queue busy forever.
+const EVENT_TIMEOUT_MS = 90_000;
+
+// The log keeps only the status: the body has the place id, and an aid place
+// tells who looks for food, shelter or health care.
+export async function postEvent(event: AppEvent, epoch?: number): Promise<EventResponse> {
+  try {
+    const response = await withSession(
+      (headers) =>
+        communityCaresServerInstance.post<EventResponse>("/me/events", event, {
+          headers,
+          timeout: EVENT_TIMEOUT_MS,
+        }),
+      epoch
+    );
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      console.error(`Unable to send the event /postEvent: ${error.response?.status ?? error.code}`);
+    }
+    throw error;
+  }
 }

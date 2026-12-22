@@ -2,6 +2,7 @@
 // eslint-disable-next-line no-undef
 module.exports = {
   preset: "jest-expo",
+  globalSetup: "./jest.global-setup.js",
   setupFilesAfterEnv: ["./setupTests.ts"],
   // Metro reads the paths of tsconfig.json. Jest needs the same aliases.
   moduleNameMapper: {

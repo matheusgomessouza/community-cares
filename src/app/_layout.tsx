@@ -9,6 +9,7 @@ import {
 } from "@expo-google-fonts/montserrat";
 import { UsabilityProvider } from "@contexts/usability";
 import { AuthenticationProvider } from "@contexts/authentication";
+import { AchievementToastHost } from "@components/AchievementToastHost";
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -35,8 +36,10 @@ export default function App() {
             <Stack.Screen name="signin" />
             <Stack.Screen name="map" />
             <Stack.Screen name="profile" />
+            <Stack.Screen name="achievements" />
             <Stack.Screen name="assistant" />
           </Stack>
+          <AchievementToastHost />
         </UsabilityProvider>
       </AuthenticationProvider>
   );

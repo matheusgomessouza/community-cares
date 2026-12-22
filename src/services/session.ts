@@ -20,7 +20,60 @@ export class SessionExpiredError extends Error {
 const SERVER_KEYS = [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY];
 const ALL_KEYS = [...SERVER_KEYS, GITHUB_TOKEN_KEY];
 
-export async function saveSession(session?: Partial<ServerSession>): Promise<boolean> {
+// A sign-out or a new sign-in starts a new epoch. A request remembers the
+// epoch it started in, so a late refresh or retry of the previous account
+// cannot write its tokens back or act with the tokens of the next account.
+let epoch = 0;
+const changeListeners = new Set<() => void>();
+
+export function sessionEpoch(): number {
+  return epoch;
+}
+
+export function onSessionChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+function startEpoch() {
+  epoch += 1;
+  for (const listener of changeListeners) listener();
+}
+
+// Every write of the token pair runs in this chain. Without it, a refresh
+// could check the epoch, a sign-out could delete the keys, and the refresh
+// could then write the old pair back.
+let storeChain: Promise<unknown> = Promise.resolve();
+
+function inStoreChain<T>(task: () => Promise<T>): Promise<T> {
+  const run = storeChain.then(task, task);
+  storeChain = run.catch(() => undefined);
+  return run;
+}
+
+// For a new sign-in. A refresh uses saveRefreshedSession.
+export function saveSession(session?: Partial<ServerSession>): Promise<boolean> {
+  startEpoch();
+  return inStoreChain(() => writeSession(session));
+}
+
+// The refresh saves its rotated pair only if the session that asked for it is
+// still the one on the device.
+export function saveRefreshedSession(
+  expectedEpoch: number,
+  usedRefreshToken: string,
+  session: Partial<ServerSession>
+): Promise<boolean> {
+  return inStoreChain(async () => {
+    if (epoch !== expectedEpoch) return false;
+    if ((await SecureStore.getItemAsync(REFRESH_TOKEN_KEY)) !== usedRefreshToken) return false;
+    return writeSession(session);
+  });
+}
+
+async function writeSession(session?: Partial<ServerSession>): Promise<boolean> {
   if (!session?.access_token || !session.refresh_token) {
     // A sign-in without a server session must not leave the previous one.
     for (const key of SERVER_KEYS) await SecureStore.deleteItemAsync(key);
@@ -52,7 +105,12 @@ export function getRefreshToken(): Promise<string | null> {
 // The launch screen opens the map when the refresh token exists, so a
 // sign-out or an account deletion must not finish while a token is still on
 // the device.
-export async function clearSession(attempts = 2): Promise<boolean> {
+export function clearSession(attempts = 2): Promise<boolean> {
+  startEpoch();
+  return inStoreChain(() => removeAllKeys(attempts));
+}
+
+async function removeAllKeys(attempts: number): Promise<boolean> {
   for (let attempt = 0; attempt < attempts; attempt++) {
     for (const key of ALL_KEYS) {
       try {
