@@ -1,11 +1,12 @@
 import { router } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CircleAlert, LogIn, Trophy } from "lucide-react-native";
 
 import { AchievementRow } from "@components/AchievementRow";
 import { InlineAlert } from "@components/ui/InlineAlert";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { Skeleton, SkeletonBox } from "@components/ui/Skeleton";
 import { useAchievements } from "@hooks/useAchievements";
 import { useSignInAgain } from "@hooks/useSignInAgain";
 import { useI18n } from "@i18n/index";
@@ -21,13 +22,7 @@ export default function AchievementsScreen() {
       <ScreenHeader title={t("achievements.title")} onBack={() => router.back()} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {state.status === "loading" && (
-          <ActivityIndicator
-            accessibilityLabel={t("achievements.loading")}
-            color={color.action.default}
-            style={styles.loading}
-          />
-        )}
+        {state.status === "loading" && <AchievementsSkeleton label={t("achievements.loading")} />}
 
         {state.status === "error" && (
           <InlineAlert
@@ -100,6 +95,34 @@ export default function AchievementsScreen() {
   );
 }
 
+function AchievementsSkeleton({ label }: { label: string }) {
+  return (
+    <Skeleton testID="achievements-skeleton" label={label} style={styles.skeleton}>
+      <View style={styles.summary}>
+        <SkeletonBox width={56} height={56} radius={radius.full} />
+        <View style={styles.summaryText}>
+          <SkeletonBox width={140} height={16} />
+          <SkeletonBox width={96} height={10} />
+          <SkeletonBox width={180} height={10} />
+        </View>
+      </View>
+      <View style={styles.section}>
+        <SkeletonBox width={96} height={12} />
+        {[0, 1, 2].map((index) => (
+          <View key={index} style={styles.skeletonRow}>
+            <SkeletonBox width={48} height={48} radius={radius.full} />
+            <View style={styles.skeletonRowText}>
+              <SkeletonBox width="50%" height={12} />
+              <SkeletonBox width="85%" height={12} />
+              <SkeletonBox width="40%" height={10} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </Skeleton>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -110,9 +133,6 @@ const styles = StyleSheet.create({
     paddingTop: space[2],
     paddingHorizontal: space[6],
     paddingBottom: space[8],
-  },
-  loading: {
-    marginTop: space[8],
   },
   summary: {
     flexDirection: "row",
@@ -148,6 +168,22 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: space[3],
+  },
+  skeleton: {
+    gap: space[6],
+  },
+  skeletonRow: {
+    flexDirection: "row",
+    gap: space[3],
+    padding: space[4],
+    backgroundColor: color.surface.raised,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border.default,
+  },
+  skeletonRowText: {
+    flex: 1,
+    gap: space[2],
   },
   sectionTitle: {
     fontFamily: font.bold,
