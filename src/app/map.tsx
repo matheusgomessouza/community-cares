@@ -28,6 +28,7 @@ import {
   locationTypeLabelKey,
   type LocationType,
 } from "@constants/locationTypes";
+import { errorName } from "@services/error-name";
 import { useI18n } from "@i18n/index";
 import { color, font, fontSize, motion, radius, shadow, space } from "@theme/tokens";
 
@@ -167,7 +168,7 @@ export default function MapScreen() {
         subscription.remove();
       }
     } catch (error) {
-      console.error("Unable to start location updates", error);
+      console.error("Unable to start location updates", errorName(error));
       setPermission("denied");
     }
     return true;
@@ -183,7 +184,7 @@ export default function MapScreen() {
       const response = await Services.CommunityCaresService.getLocations();
       if (mounted.current) setLocations(response?.data.payload ?? []);
     } catch (error) {
-      console.error("Unable to retrieve Locations /getAllLocations", error);
+      console.error("Unable to retrieve Locations /getAllLocations", errorName(error));
     }
   }
 
@@ -200,7 +201,7 @@ export default function MapScreen() {
         });
       }
     } catch (err) {
-      console.error("Failed to retrieve profile data", err);
+      console.error("Failed to retrieve profile data", errorName(err));
     }
   }
 

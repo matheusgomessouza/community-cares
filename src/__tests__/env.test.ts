@@ -4,8 +4,12 @@ const VALID = {
   EXPO_PUBLIC_API: "https://api.example.com",
 };
 
-function loadEnv(values: Record<string, string | undefined>) {
+const globals = global as unknown as { __DEV__: boolean };
+
+function loadEnv(values: Record<string, string | undefined>, { dev = true } = {}) {
   const saved = { ...process.env };
+  const savedDev = globals.__DEV__;
+  globals.__DEV__ = dev;
   for (const [key, value] of Object.entries(values)) {
     // process.env turns undefined into the string "undefined".
     if (value === undefined) delete process.env[key];
@@ -19,6 +23,7 @@ function loadEnv(values: Record<string, string | undefined>) {
     return loaded!.env;
   } finally {
     process.env = saved;
+    globals.__DEV__ = savedDev;
   }
 }
 
@@ -29,6 +34,27 @@ describe("env", () => {
 
   it.each(["not a url", ""])("refuses the API value %j", (api) => {
     expect(() => loadEnv({ ...VALID, EXPO_PUBLIC_API: api })).toThrow("EXPO_PUBLIC_API");
+  });
+
+  it("accepts an https API address in a release build", () => {
+    expect(loadEnv(VALID, { dev: false })).toEqual(VALID);
+  });
+
+  it.each(["http://api.example.com", "ftp://api.example.com"])(
+    "refuses the API value %j in a release build",
+    (api) => {
+      expect(() => loadEnv({ ...VALID, EXPO_PUBLIC_API: api }, { dev: false })).toThrow("EXPO_PUBLIC_API");
+    }
+  );
+
+  it("accepts a local http server in a dev build", () => {
+    expect(loadEnv({ ...VALID, EXPO_PUBLIC_API: "http://10.0.2.2:8080" }).EXPO_PUBLIC_API).toBe(
+      "http://10.0.2.2:8080"
+    );
+  });
+
+  it("refuses an API value that is not http or https in a dev build", () => {
+    expect(() => loadEnv({ ...VALID, EXPO_PUBLIC_API: "mailto:team@example.com" })).toThrow("EXPO_PUBLIC_API");
   });
 
   it("refuses a missing client id", () => {

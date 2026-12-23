@@ -16,7 +16,7 @@ import { Dialog } from "@components/ui/Dialog";
 import { Logo } from "@components/ui/Logo";
 import { useI18n } from "@i18n/index";
 import { color, font, fontSize, neutral, radius, shadow, space } from "@theme/tokens";
-import { env } from "env";
+import { env } from "../env";
 import { ADULT_TEXT_VERSION } from "@constants/legal";
 import { openLegalDocument } from "@services/legal";
 
