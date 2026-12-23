@@ -151,11 +151,13 @@ setx PATH "%PATH%;%JAVA_HOME%\bin"
 4. **Configure variáveis de ambiente / Configure environment variables**
 
 ```bash
-# Crie um arquivo env.ts na raiz do projeto
-# Create an env.ts file in the project root
-
-# Adicione suas chaves de API / Add your API keys
+# Copie o exemplo e preencha os 3 valores
+# Copy the example and fill in the 3 values
+cp .env.example .env
 ```
+
+O Git ignora o `.env`. Todo valor `EXPO_PUBLIC_` entra no app instalado, então não coloque um segredo de servidor nele. Num build de release, o `EXPO_PUBLIC_API` precisa de um endereço `https`.
+Git ignores `.env`. Every `EXPO_PUBLIC_` value goes into the installed app, so do not put a server secret in it. In a release build, `EXPO_PUBLIC_API` needs an `https` address.
 
 ### Executando o Projeto / Running the Project
 

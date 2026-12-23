@@ -4,6 +4,7 @@ import { Redirect } from "expo-router";
 import AuthenticationContext from "@contexts/authentication";
 import { deleteGithubToken } from "@services/github-auth";
 import { getRefreshToken } from "@services/session";
+import { errorName } from "@services/error-name";
 
 export default function LaunchScreen() {
   const { isUserAuthenticated } = useContext(AuthenticationContext);
@@ -20,7 +21,7 @@ export default function LaunchScreen() {
       }
       setHasToken(!!session);
     } catch (error) {
-      console.error("Error retrieving token:", error);
+      console.error("Error retrieving token:", errorName(error));
     } finally {
       setIsLoading(false);
     }

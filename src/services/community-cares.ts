@@ -10,6 +10,7 @@ import {
 import * as interfaces from "@interfaces/index";
 import { RANKING_TEXT_VERSION } from "@constants/legal";
 import { env } from "../env";
+import { errorName } from "./error-name";
 
 const communityCaresServerInstance = axios.create({
   baseURL: env.EXPO_PUBLIC_API,
@@ -24,7 +25,9 @@ export async function getLocations() {
     const response = await communityCaresServerInstance.get(`/locations`);
     return response;
   } catch (error) {
-    console.error("Unable to retrieve Locations data /getLocations", error);
+    console.error(
+      `Unable to retrieve Locations data /getLocations: ${axios.isAxiosError(error) ? (error.response?.status ?? error.code) : errorName(error)}`
+    );
   }
 }
 

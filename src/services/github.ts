@@ -2,6 +2,7 @@ import axios from "axios";
 import * as interfaces from "../interfaces";
 import * as SecureStore from "expo-secure-store";
 import { GITHUB_TOKEN_KEY } from "./github-auth";
+import { errorName } from "./error-name";
 
 const githubApiInstance = axios.create({
   baseURL: "https://api.github.com",
@@ -37,7 +38,7 @@ export async function getUserData(): Promise<
         `Axios error fetching user data: ${error.response?.status} ${error.message}`
       );
     } else {
-      console.error("Unexpected error in getUserData:", error);
+      console.error("Unexpected error in getUserData:", errorName(error));
     }
     // Depending on application needs, you might want to re-throw the error
     // throw error;

@@ -89,10 +89,10 @@ jest.mock("expo-web-browser", () => ({
   maybeCompleteAuthSession: jest.fn(),
   openBrowserAsync: (...args: unknown[]) => mockOpenBrowser(...args),
 }));
-jest.mock("env", () => ({ env: { EXPO_PUBLIC_CLIENT_ID: "client" } }), { virtual: true });
-// The ranking screen loads the API client for its error class; the real env
-// module would fail on the missing variables.
-jest.mock("../env", () => ({ env: { EXPO_PUBLIC_API: "https://api.example.test" } }));
+// The real env module would fail on the missing variables.
+jest.mock("../env", () => ({
+  env: { EXPO_PUBLIC_CLIENT_ID: "client", EXPO_PUBLIC_API: "https://api.example.test" },
+}));
 
 const mockDeleteToken = jest.fn();
 jest.mock("@services/github-auth", () => ({
