@@ -387,6 +387,8 @@ describe("Profile screen", () => {
   });
 
   it("revokes the server session, signs out and opens the sign-in screen", async () => {
+    let revoked: () => void = () => undefined;
+    mockPostLogout.mockReturnValueOnce(new Promise<void>((resolve) => (revoked = resolve)));
     const { authValue } = await renderProfile();
 
     await act(async () => {
@@ -394,6 +396,17 @@ describe("Profile screen", () => {
     });
 
     expect(mockPostLogout).toHaveBeenCalledWith("rt-1");
+    expect(mockClearSession).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Signing out…" }).props.accessibilityState
+    ).toMatchObject({ busy: true, disabled: true });
+    expect(
+      screen.getByRole("button", { name: "Delete account" }).props.accessibilityState
+    ).toMatchObject({ disabled: true });
+
+    await act(async () => revoked());
+
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
     expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
@@ -415,6 +428,24 @@ describe("Profile screen", () => {
       "Não foi possível sair",
       "Sua sessão continua ativa. Tente de novo."
     );
+    expect(screen.getByRole("button", { name: "Sair" }).props.accessibilityState).toMatchObject({
+      busy: false,
+      disabled: false,
+    });
+  });
+
+  it("signs out on the device when the refresh token cannot be read", async () => {
+    mockGetRefreshToken.mockRejectedValue(new Error("keystore"));
+    const { authValue } = await renderProfile();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
+    });
+
+    expect(mockPostLogout).not.toHaveBeenCalled();
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(authValue.setIsUserAuthenticated).toHaveBeenCalledWith(false);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signin");
   });
 
   it("deletes the account only after the confirmation", async () => {

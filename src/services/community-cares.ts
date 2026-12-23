@@ -152,17 +152,32 @@ export async function deleteAccount(): Promise<void> {
   }
 }
 
-// The app does not wait for this call: the free server can take about 1
-// minute to wake up, and the sign-out must not hang. An unrevoked token still
-// expires after 30 days.
-export function postLogout(refreshToken: string): void {
-  communityCaresServerInstance
+// The free server can take about 1 minute to wake up, so the sign-out waits
+// for the revocation only up to this limit. The request is not cancelled at the
+// limit: a server that wakes up later still revokes the token, as long as the
+// app stays open. An unrevoked token expires after 30 days.
+export const LOGOUT_WAIT_MS = 10_000;
+
+export async function postLogout(refreshToken: string): Promise<void> {
+  const request = communityCaresServerInstance
     .post("/auth/logout", { refresh_token: refreshToken })
-    .catch((error: unknown) => {
-      console.error(
-        `Unable to revoke the session /postLogout: ${axios.isAxiosError(error) ? error.response?.status : "unexpected error"}`
-      );
-    });
+    .then(
+      () => undefined,
+      (error: unknown) => {
+        console.error(
+          `Unable to revoke the session /postLogout: ${axios.isAxiosError(error) ? error.response?.status : "unexpected error"}`
+        );
+      }
+    );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, LOGOUT_WAIT_MS);
+  });
+  try {
+    await Promise.race([request, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface AchievementState {

@@ -42,6 +42,7 @@ export const ptBR: Record<MessageKey, string> = {
   "profile.achievements": "Conquistas",
   "profile.achievementsCount": "{done} de {total}",
   "profile.signOut": "Sair",
+  "profile.signingOut": "Saindo…",
   "profile.signOutFailedTitle": "Não foi possível sair",
   "profile.signOutFailedBody": "Sua sessão continua ativa. Tente de novo.",
   "profile.deleteAccount": "Excluir conta",

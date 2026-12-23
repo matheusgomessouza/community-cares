@@ -39,6 +39,7 @@ export const en = {
   "profile.achievements": "Achievements",
   "profile.achievementsCount": "{done} of {total}",
   "profile.signOut": "Sign out",
+  "profile.signingOut": "Signing out…",
   "profile.signOutFailedTitle": "Could not sign out",
   "profile.signOutFailedBody": "Your session is still active. Try again.",
   "profile.deleteAccount": "Delete account",
