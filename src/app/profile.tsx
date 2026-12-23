@@ -17,6 +17,7 @@ import { Skeleton, SkeletonBox } from "@components/ui/Skeleton";
 import { useAchievements } from "@hooks/useAchievements";
 import { monthName, useRanking } from "@hooks/useRanking";
 import { useI18n } from "@i18n/index";
+import { errorName } from "@services/error-name";
 import { appEvents } from "@services/events";
 import { openLegalDocument } from "@services/legal";
 import { showSignIn } from "@services/navigation";
@@ -33,6 +34,20 @@ function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
   );
 }
 
+// The app asks the server to revoke the token before it deletes the session.
+// If the app closes during the wait, the person is still signed in and can sign
+// out again. The session on the device goes whatever the server answers, so a
+// sign-out also works without internet.
+async function endSession(): Promise<boolean> {
+  try {
+    const refreshToken = await getRefreshToken();
+    if (refreshToken) await Services.CommunityCaresService.postLogout(refreshToken);
+  } catch (error) {
+    console.error("Unable to read the refresh token", errorName(error));
+  }
+  return clearSession();
+}
+
 export default function ProfileScreen() {
   const { setIsUserAuthenticated, profileData } = useContext(AuthenticationContext);
   const { t, locale, formatDate } = useI18n();
@@ -41,6 +56,7 @@ export default function ProfileScreen() {
   const { state: achievements, reload: reloadAchievements } = useAchievements();
   const { state: ranking, reload: reloadRanking } = useRanking();
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   // A pending event belongs to this account; the next account on the device
   // must not send it.
@@ -51,12 +67,12 @@ export default function ProfileScreen() {
   }
 
   async function signOut() {
-    const refreshToken = await getRefreshToken();
-    if (refreshToken) Services.CommunityCaresService.postLogout(refreshToken);
-    if (await clearSession()) {
+    setSigningOut(true);
+    if (await endSession()) {
       leave();
       return;
     }
+    setSigningOut(false);
     Alert.alert(t("profile.signOutFailedTitle"), t("profile.signOutFailedBody"));
   }
 
@@ -322,10 +338,16 @@ export default function ProfileScreen() {
         </View>
 
         <View testID="account-actions" style={styles.accountActions}>
-          <Button variant="secondary" label={t("profile.signOut")} onPress={signOut} />
+          <Button
+            variant="secondary"
+            label={signingOut ? t("profile.signingOut") : t("profile.signOut")}
+            loading={signingOut}
+            onPress={signOut}
+          />
           <Button
             variant="ghost"
             label={t("profile.deleteAccount")}
+            disabled={signingOut}
             onPress={() => setConfirmDelete(true)}
           />
         </View>

@@ -14,6 +14,7 @@ import {
   deleteAccount,
   getAchievements,
   getRanking,
+  LOGOUT_WAIT_MS,
   postAuthenticateUser,
   postEvent,
   postLogout,
@@ -253,13 +254,52 @@ describe("deleteAccount", () => {
 });
 
 describe("postLogout", () => {
-  it("revokes the refresh token without blocking and logs no token", async () => {
+  // clearAllMocks keeps return values, and a request that never answers would
+  // hang the next test that posts.
+  afterEach(() => {
+    jest.useRealTimers();
+    mockPost.mockReset();
+  });
+
+  function track(promise: Promise<void>) {
+    const state = { done: false };
+    void promise.then(() => (state.done = true));
+    return state;
+  }
+
+  it("waits until the server revokes the refresh token", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    mockPost.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const logout = track(postLogout("rt-1"));
+    await Promise.resolve();
+    expect(mockPost).toHaveBeenCalledWith("/auth/logout", { refresh_token: "rt-1" });
+    expect(logout.done).toBe(false);
+
+    answer({ status: 200 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(logout.done).toBe(true);
+  });
+
+  it("stops the wait at the limit but does not cancel the request", async () => {
+    jest.useFakeTimers();
+    mockPost.mockReturnValue(new Promise(() => undefined));
+
+    const logout = track(postLogout("rt-1"));
+    await jest.advanceTimersByTimeAsync(LOGOUT_WAIT_MS - 1);
+    expect(logout.done).toBe(false);
+
+    await jest.advanceTimersByTimeAsync(1);
+    expect(logout.done).toBe(true);
+    expect(mockPost.mock.calls[0]).toHaveLength(2);
+  });
+
+  it("resolves and logs the status only when the server fails", async () => {
     mockPost.mockRejectedValue(axiosError(503, "rt-secret"));
 
-    expect(postLogout("rt-secret")).toBeUndefined();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(postLogout("rt-secret")).resolves.toBeUndefined();
 
-    expect(mockPost).toHaveBeenCalledWith("/auth/logout", { refresh_token: "rt-secret" });
+    expect(log).toHaveBeenCalledWith("Unable to revoke the session /postLogout: 503");
     expect(JSON.stringify(log.mock.calls)).not.toContain("rt-secret");
   });
 });
