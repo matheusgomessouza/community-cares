@@ -254,7 +254,12 @@ describe("deleteAccount", () => {
 });
 
 describe("postLogout", () => {
-  afterEach(() => jest.useRealTimers());
+  // clearAllMocks keeps return values, and a request that never answers would
+  // hang the next test that posts.
+  afterEach(() => {
+    jest.useRealTimers();
+    mockPost.mockReset();
+  });
 
   function track(promise: Promise<void>) {
     const state = { done: false };

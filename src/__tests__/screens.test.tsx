@@ -352,6 +352,7 @@ beforeEach(() => {
   mockRequestPermission.mockReset();
   mockRequestPermission.mockImplementation(async () => mockPermission.current);
   mockSetCameraPosition.mockReset();
+  mockPostLogout.mockReset();
   mockAuthResponse.current = null;
   mockGetRefreshToken.mockResolvedValue("rt-1");
   mockClearSession.mockResolvedValue(true);
