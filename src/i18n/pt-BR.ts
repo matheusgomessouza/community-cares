@@ -15,6 +15,7 @@ export const ptBR: Record<MessageKey, string> = {
   "signIn.githubLoading": "Entrando com GitHub…",
   "signIn.errorTitle": "Não foi possível entrar",
   "signIn.errorBody": "Confira sua conexão e tente de novo.",
+  "signIn.githubErrorBody": "O GitHub não concluiu a entrada. Tente de novo.",
   "signIn.retry": "Tentar de novo",
   "signIn.adultConfirm": "Confirmo que tenho 18 anos ou mais",
 

@@ -641,6 +641,68 @@ describe("Sign-in screen", () => {
     expect(mockSignIn).toHaveBeenCalledTimes(1);
   });
 
+  describe("GitHub error answer", () => {
+    let log: jest.SpyInstance;
+    beforeEach(() => {
+      log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      log.mockRestore();
+    });
+
+    function githubError(code: string) {
+      return { type: "error", error: { code }, params: { error: code, state: "state-1" } };
+    }
+
+    function showDialog(
+      rerender: (ui: ReactNode) => void,
+      authValue: interfaces.AuthenticationContextProps,
+      usabilityValue: interfaces.UsabilityContextProps
+    ) {
+      rerender(
+        <AuthenticationContext.Provider value={{ ...authValue, showSignInError: true }}>
+          <UsabilityContext.Provider value={usabilityValue}>
+            <SignInScreen />
+          </UsabilityContext.Provider>
+        </AuthenticationContext.Provider>
+      );
+    }
+
+    it("shows the GitHub error dialog and logs the error code only", () => {
+      mockAuthResponse.current = githubError("redirect_uri_mismatch");
+      const { authValue, usabilityValue, rerender } = renderWithContexts(<SignInScreen />);
+
+      expect(authValue.setShowSignInError).toHaveBeenCalledWith(true);
+      expect(log).toHaveBeenCalledWith("The GitHub sign-in returned an error", "redirect_uri_mismatch");
+      expect(JSON.stringify(log.mock.calls)).not.toContain("state-1");
+      expect(authValue.codeExchange).not.toHaveBeenCalled();
+
+      showDialog(rerender, authValue, usabilityValue);
+      expect(screen.getByText("Could not sign in")).toBeTruthy();
+      expect(screen.getByText("GitHub did not finish the sign-in. Try again.")).toBeTruthy();
+    });
+
+    it("shows nothing when the person cancels on the GitHub page", () => {
+      mockAuthResponse.current = githubError("access_denied");
+      const { authValue } = renderWithContexts(<SignInScreen />);
+
+      expect(authValue.setShowSignInError).not.toHaveBeenCalled();
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("shows the connection text again after the GitHub error dialog closes", () => {
+      mockAuthResponse.current = githubError("application_suspended");
+      const { authValue, usabilityValue, rerender } = renderWithContexts(<SignInScreen />);
+      showDialog(rerender, authValue, usabilityValue);
+
+      fireEvent.press(screen.getByRole("button", { name: "Close" }));
+      expect(authValue.setShowSignInError).toHaveBeenCalledWith(false);
+
+      showDialog(rerender, authValue, usabilityValue);
+      expect(screen.getByText("Check your connection and try again.")).toBeTruthy();
+    });
+  });
+
   it("replaces the sign-in with the map after the sign-in", () => {
     renderWithContexts(<SignInScreen />, { isUserAuthenticated: true });
 

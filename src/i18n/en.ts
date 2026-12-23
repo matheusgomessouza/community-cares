@@ -13,6 +13,7 @@ export const en = {
   "signIn.githubLoading": "Signing in with GitHub…",
   "signIn.errorTitle": "Could not sign in",
   "signIn.errorBody": "Check your connection and try again.",
+  "signIn.githubErrorBody": "GitHub did not finish the sign-in. Try again.",
   "signIn.retry": "Try again",
   "signIn.adultConfirm": "I confirm that I am 18 or older",
 

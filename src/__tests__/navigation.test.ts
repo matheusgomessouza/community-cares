@@ -65,13 +65,33 @@ describe("redirectSystemPath", () => {
     expect(redirectSystemPath({ path: "/--/?code=abc&state=xyz", initial: false })).toBeNull();
   });
 
+  it("keeps the current screen for a GitHub error callback", () => {
+    for (const path of [
+      "community-cares://?error=access_denied&error_description=denied&state=xyz",
+      "/?state=xyz&error=redirect_uri_mismatch",
+      "/--/?error=application_suspended&state=xyz",
+    ]) {
+      expect(redirectSystemPath({ path, initial: false })).toBeNull();
+    }
+  });
+
   it("lets the launch screen handle a cold start through the callback", () => {
-    const path = "community-cares://?code=abc&state=xyz";
-    expect(redirectSystemPath({ path, initial: true })).toBe(path);
+    for (const path of ["community-cares://?code=abc&state=xyz", "community-cares://?error=access_denied&state=xyz"]) {
+      expect(redirectSystemPath({ path, initial: true })).toBe(path);
+    }
   });
 
   it("keeps every other link", () => {
-    for (const path of ["community-cares://map", "/profile", "/?code=abc", "/?state=xyz", "/?code=&state=xyz"]) {
+    for (const path of [
+      "community-cares://map",
+      "/profile",
+      "/?code=abc",
+      "/?state=xyz",
+      "/?code=&state=xyz",
+      "/?error=access_denied",
+      "/?error=&state=xyz",
+      "/?error_description=denied&state=xyz",
+    ]) {
       expect(redirectSystemPath({ path, initial: false })).toBe(path);
     }
   });
