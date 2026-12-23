@@ -52,6 +52,7 @@ export default function SignInScreen() {
   // ADR-002: the whole app is for adults. The person confirms before each
   // sign-in, and the server stores the date and the text version.
   const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [githubError, setGithubError] = useState(false);
 
   useEffect(() => {
     if (response?.type === "success") {
@@ -61,6 +62,12 @@ export default function SignInScreen() {
         codeExchange(code, codeVerifier, ADULT_TEXT_VERSION);
       }
     }
+    // A cancel on the GitHub page needs no message: the person chose it.
+    if (response?.type === "error" && response.error?.code !== "access_denied") {
+      console.error("The GitHub sign-in returned an error", response.error?.code);
+      setGithubError(true);
+      setShowSignInError(true);
+    }
   }, [response]);
 
   useEffect(() => {
@@ -69,8 +76,13 @@ export default function SignInScreen() {
     }
   }, [isUserAuthenticated]);
 
-  function retry() {
+  function closeError() {
     setShowSignInError(false);
+    setGithubError(false);
+  }
+
+  function retry() {
+    closeError();
     if (adultConfirmed) signInWithGithub();
   }
 
@@ -130,15 +142,15 @@ export default function SignInScreen() {
         testID="sign-in-error"
         visible={showSignInError}
         title={t("signIn.errorTitle")}
-        body={t("signIn.errorBody")}
-        onRequestClose={() => setShowSignInError(false)}
+        body={githubError ? t("signIn.githubErrorBody") : t("signIn.errorBody")}
+        onRequestClose={closeError}
         actions={
           <>
             <Button label={t("signIn.retry")} onPress={retry} />
             <Button
               variant="ghost"
               label={t("common.close")}
-              onPress={() => setShowSignInError(false)}
+              onPress={closeError}
             />
           </>
         }

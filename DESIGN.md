@@ -142,7 +142,7 @@ to false. Layouts must still work at 200 % text size.
 | Sign in — legal line | Not in the `.pen` yet (this file defines it) | "Ao entrar, você aceita os Termos de Uso e a Política de Privacidade." Each name opens the page on the website in the in-app browser (`expo-web-browser`): `/terms` and `/privacy` for `pt-BR`, `/en/terms` and `/en/privacy` for English. |
 | Sign in — 18+ | Not in the `.pen` yet (this file defines it) | ADR-002: the app is for adults. A checkbox row (same spec as the filter row, `user-check` icon) above the provider button: "I confirm that I am 18 or older". The provider button stays disabled until the box is checked. The box starts unchecked on every visit. |
 | Sign in — loading | Mobile · Entrar — carregando | The chosen provider button shows "Signing in with GitHub…" and is disabled. |
-| Sign in — error | Mobile · Erro ao entrar | Dialog: "Could not sign in", "Try again" (primary), "Close" (ghost). |
+| Sign in — error | Mobile · Erro ao entrar | Dialog: "Could not sign in", "Try again" (primary), "Close" (ghost). Body: "Check your connection and try again." when the server exchange fails, "GitHub did not finish the sign-in. Try again." when GitHub returns an error. A cancel on the GitHub page (`access_denied`) shows no dialog. |
 | Map | Mobile · Mapa | Full-screen map, floating top bar, locate button bottom right. |
 | Map — location selected | Mobile · Mapa — local selecionado | Bottom sheet with name, type badge, address and phone. |
 | Map — filter | Mobile · Mapa — filtro | Sheet scrim, sheet with 4 filter rows, "Clear" (ghost) and "Show on map" (primary). The choice applies on "Show on map". |
