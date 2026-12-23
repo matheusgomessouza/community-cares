@@ -931,6 +931,23 @@ async function renderAchievements() {
 }
 
 describe("Achievements screen", () => {
+  it("shows a skeleton in place of the summary and the rows while it loads", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    mockGetAchievements.mockReturnValue(new Promise((done) => (resolve = done)));
+    await renderAchievements();
+
+    const skeleton = screen.getByRole("progressbar", { name: "Loading achievements…" });
+    expect(skeleton.props.testID).toBe("achievements-skeleton");
+    expect(skeleton.props.accessibilityState).toEqual({ busy: true });
+    expect(screen.queryByText("20 of 180 points")).toBeNull();
+    expect(screen.queryAllByTestId(/^achievement-/)).toHaveLength(0);
+
+    await act(async () => resolve(ACHIEVEMENTS_RESPONSE));
+
+    expect(screen.queryByTestId("achievements-skeleton")).toBeNull();
+    expect(screen.getByText("20 of 180 points")).toBeTruthy();
+  });
+
   it("shows the public points, the count and both sections", async () => {
     await renderAchievements();
 
@@ -1256,6 +1273,23 @@ async function press(element: Parameters<typeof fireEvent.press>[0]) {
 
 describe("Ranking screen", () => {
   beforeEach(() => mockGetRanking.mockResolvedValue(rankingResponse()));
+
+  it("shows a skeleton in place of the card, the months and the list while it loads", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    mockGetRanking.mockReturnValue(new Promise((done) => (resolve = done)));
+    await renderRanking();
+
+    const skeleton = screen.getByRole("progressbar", { name: "Loading the ranking…" });
+    expect(skeleton.props.testID).toBe("ranking-skeleton");
+    expect(skeleton.props.accessibilityState).toEqual({ busy: true });
+    expect(screen.queryByRole("tab", { name: "This month" })).toBeNull();
+    expect(screen.queryAllByTestId(/^ranking-row-/)).toHaveLength(0);
+
+    await act(async () => resolve(rankingResponse()));
+
+    expect(screen.queryByTestId("ranking-skeleton")).toBeNull();
+    expect(screen.getByRole("tab", { name: "This month" })).toBeTruthy();
+  });
 
   it("lists the top 10 of the month and marks the row of the person", async () => {
     await renderRanking();

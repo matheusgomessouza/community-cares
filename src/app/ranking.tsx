@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CircleAlert, Info, LogIn, Users } from "lucide-react-native";
 
@@ -11,6 +11,7 @@ import { Button } from "@components/ui/Button";
 import { InlineAlert } from "@components/ui/InlineAlert";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { SegmentedControl } from "@components/ui/SegmentedControl";
+import { Skeleton, SkeletonBox } from "@components/ui/Skeleton";
 import { joinBlockedUntil, localIsoDate, monthTitle, useRanking } from "@hooks/useRanking";
 import { useSignInAgain } from "@hooks/useSignInAgain";
 import { useI18n } from "@i18n/index";
@@ -149,13 +150,7 @@ export default function RankingScreen() {
       <ScreenHeader title={t("ranking.title")} onBack={() => router.back()} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {state.status === "loading" && (
-          <ActivityIndicator
-            accessibilityLabel={t("ranking.loading")}
-            color={color.action.default}
-            style={styles.loading}
-          />
-        )}
+        {state.status === "loading" && <RankingSkeleton label={t("ranking.loading")} />}
 
         {state.status === "error" && (
           <InlineAlert
@@ -239,6 +234,48 @@ export default function RankingScreen() {
   );
 }
 
+const SKELETON_ROWS = 5;
+
+function RankingSkeleton({ label }: { label: string }) {
+  return (
+    <Skeleton testID="ranking-skeleton" label={label} style={styles.skeleton}>
+      <View style={styles.card}>
+        <View style={styles.cardTitleRow}>
+          <SkeletonBox width={40} height={40} radius={radius.full} />
+          <SkeletonBox width={160} height={12} />
+        </View>
+        <View>
+          <View style={styles.skeletonBodyLine}>
+            <SkeletonBox width="100%" height={12} />
+          </View>
+          <View style={styles.skeletonBodyLine}>
+            <SkeletonBox width="70%" height={12} />
+          </View>
+        </View>
+        <SkeletonBox width="100%" height={44} radius={radius.md} />
+      </View>
+      <SkeletonBox width="100%" height={44} radius={radius.full} />
+      <View style={styles.month}>
+        <SkeletonBox width={120} height={12} />
+        <View style={styles.list}>
+          {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+            <View
+              key={index}
+              style={[styles.skeletonRow, index < SKELETON_ROWS - 1 && styles.skeletonDivider]}
+            >
+              <SkeletonBox width={32} height={32} radius={radius.full} />
+              <View style={styles.skeletonName}>
+                <SkeletonBox width="60%" height={12} />
+              </View>
+              <SkeletonBox width={48} height={12} />
+            </View>
+          ))}
+        </View>
+      </View>
+    </Skeleton>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -250,8 +287,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[6],
     paddingBottom: space[8],
   },
-  loading: {
-    marginTop: space[8],
+  skeleton: {
+    gap: space[4],
+  },
+  skeletonBodyLine: {
+    height: 21,
+    justifyContent: "center",
+  },
+  skeletonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: 56,
+    paddingHorizontal: space[4],
+  },
+  skeletonDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: color.border.default,
+  },
+  skeletonName: {
+    flex: 1,
   },
   card: {
     gap: space[3],
