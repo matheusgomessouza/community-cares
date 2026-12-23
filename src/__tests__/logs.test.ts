@@ -27,11 +27,22 @@ function sourceFiles(dir: string): string[] {
 }
 
 // A variable, an object or an array that goes to the console is printed with
-// all its fields. An axios error keeps the request headers and body.
+// all its fields. An axios error keeps the request headers and body. In a
+// template, only a caught error counts: `${operation}` is plain text, but
+// `${error}` prints the free text of the message.
 function wholeValuesLogged(file: string): string[] {
   const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   const found: string[] = [];
-  const visit = (node: ts.Node) => {
+  const report = (node: ts.Node) => {
+    const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+    found.push(`${path.relative(SRC, file)}:${line + 1} ${node.getText()}`);
+  };
+  const visit = (node: ts.Node, caught: ReadonlySet<string>) => {
+    if (ts.isCatchClause(node) && node.variableDeclaration && ts.isIdentifier(node.variableDeclaration.name)) {
+      const inner = new Set(caught).add(node.variableDeclaration.name.text);
+      ts.forEachChild(node, (child) => visit(child, inner));
+      return;
+    }
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -40,14 +51,17 @@ function wholeValuesLogged(file: string): string[] {
     ) {
       for (const argument of node.arguments) {
         if (ts.isIdentifier(argument) || ts.isObjectLiteralExpression(argument) || ts.isArrayLiteralExpression(argument)) {
-          const { line } = source.getLineAndCharacterOfPosition(argument.getStart());
-          found.push(`${path.relative(SRC, file)}:${line + 1} ${argument.getText()}`);
+          report(argument);
+        } else if (ts.isTemplateExpression(argument)) {
+          for (const span of argument.templateSpans) {
+            if (ts.isIdentifier(span.expression) && caught.has(span.expression.text)) report(span.expression);
+          }
         }
       }
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, caught));
   };
-  visit(source);
+  visit(source, new Set());
   return found;
 }
 
