@@ -128,6 +128,7 @@ export const en = {
   "assistant.counter": "{count} of {max} characters",
   "assistant.comingSoon":
     "The AI assistant is coming soon. For now, tap a common question.",
+  "assistant.signInToAsk": "Sign in to ask your own question.",
   "assistant.noticeTitle": "Do not send personal data",
   "assistant.noticeBody":
     "Your questions go to a free AI model that can keep the text.",

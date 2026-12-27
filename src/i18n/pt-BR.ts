@@ -131,6 +131,7 @@ export const ptBR: Record<MessageKey, string> = {
   "assistant.counter": "{count} de {max} caracteres",
   "assistant.comingSoon":
     "O assistente com IA chega em breve. Por enquanto, toque numa pergunta comum.",
+  "assistant.signInToAsk": "Entre para fazer a sua pergunta.",
   "assistant.noticeTitle": "Não envie dados pessoais",
   "assistant.noticeBody":
     "Suas perguntas vão para um modelo de IA gratuito, que pode guardar o texto.",
