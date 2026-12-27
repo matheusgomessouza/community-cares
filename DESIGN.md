@@ -162,8 +162,8 @@ to false. Layouts must still work at 200 % text size.
 | Achievement toast | Component "Achievement Toast" (02 Components, C14) | Shows on any screen when the server answers an event with an unlock. It sits at the bottom, centered, 16 above the safe area. If the map shows the sheet of a place, the toast sits 16 above that sheet. It leaves after 6 s or on a tap. 2 unlocks show one after the other. The fade-in uses `motion.base`; with "reduce motion" it appears at once. |
 | Profile — delete account | Not in the `.pen` yet (this file defines it) | Dialog: "Delete your account?", text that the account and all its data go away and that the GitHub account does not change. Actions: "Delete account" (danger; "Deleting…" with a spinner while it runs) and "Cancel" (ghost). A failure shows a native alert and keeps the session. If the server deletes the account but the device keeps its tokens, a native alert ("Account deleted") offers "Try again" and "Close". |
 | Questions and answers | Not in the `.pen` yet (this file defines it) | Replaces the FAQ screen (ADR-001). Header with back, title "Perguntas e respostas". The conversation scrolls: an assistant greeting bubble, the "Common questions" chips (the 5 approved FAQ questions), then the messages. The composer sits at the bottom. |
-| Q&A — assistant off | Same | No assistant client exists yet. A chip shows the question and its approved FAQ answer at once; nothing leaves the phone. The composer is disabled and shows the hint "The AI assistant is coming soon". No privacy notice, because nothing is sent. |
-| Q&A — assistant on | Same | Warning alert "Do not send personal data" above the first message until the first send of the session. Chips and the composer send the question. While a reply is pending, a bubble shows a spinner and "Finding the answer…", and the send button is disabled. |
+| Q&A — assistant off | Same | The build has no assistant client (`EXPO_PUBLIC_ASSISTANT_ENABLED` is not `true`), or the person is signed out. A chip shows the question and its approved FAQ answer at once; nothing leaves the phone. The composer is disabled and shows the hint "The AI assistant is coming soon". No privacy notice, because nothing is sent. |
+| Q&A — assistant on | Same | Warning alert "Do not send personal data" above the first message until the first send of the session. Only the composer sends a question. A chip shows its approved FAQ answer at once, as with the assistant off, and the warning stays. While a reply is pending, a bubble shows a spinner and "Finding the answer…", and the send button is disabled. |
 | Q&A — error | Same | Danger alert under the last question: "Could not answer right now" with "Try again". A limit (per minute or per day) shows "Question limit reached", "Try again later" and no retry. |
 
 ## Accessibility
@@ -194,8 +194,8 @@ to false. Layouts must still work at 200 % text size.
 - The `.pen` frames of the Questions and answers screen and the Achievements
   screen. This file defines those screens until the frames exist; the frames
   must follow this file.
-- The assistant client, the server route and the OpenRouter configuration
-  (ADR-001). The screen runs without them.
+- The server route and the OpenRouter configuration (ADR-001). The screen runs
+  without them.
 - A toast for an unlock that the server grants without an app event (an
   approved suggestion). That unlock shows on the next read of the profile.
 - The `.pen` frames of the Ranking screen, its sheets and the legal links. This

@@ -27,6 +27,7 @@ import { Composer } from "@components/ui/Composer";
 import { InlineAlert } from "@components/ui/InlineAlert";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { SuggestionChip } from "@components/ui/SuggestionChip";
+import { useSignedIn } from "@hooks/useSignedIn";
 import { useI18n, type MessageKey } from "@i18n/index";
 import { assistantClient, QUESTION_MAX_LENGTH, type AssistantReply } from "@services/assistant";
 import { color, font, fontSize, space } from "@theme/tokens";
@@ -53,7 +54,9 @@ interface Failure {
 export default function QuestionsAndAnswersScreen() {
   const { t, locale } = useI18n();
   const reduceMotion = useReducedMotion();
-  const assistantOn = assistantClient !== null;
+  const signedIn = useSignedIn();
+  const assistantOn = assistantClient !== null && signedIn === true;
+  const assistantOff = assistantClient === null || signedIn === false;
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -77,7 +80,7 @@ export default function QuestionsAndAnswersScreen() {
   }
 
   async function ask(question: string, { retry = false } = {}) {
-    if (!assistantClient || pending) return;
+    if (!assistantClient || !assistantOn || pending) return;
     if (!retry) append("user", question);
     setHasSent(true);
     setFailure(null);
@@ -99,13 +102,10 @@ export default function QuestionsAndAnswersScreen() {
     }
   }
 
+  // The free model quota is a few questions a day for each person, so a question
+  // with an approved answer never uses it.
   function pickCommonQuestion(id: string) {
-    const question = t(`faq.${id}.question` as MessageKey);
-    if (assistantOn) {
-      ask(question);
-      return;
-    }
-    append("user", question);
+    append("user", t(`faq.${id}.question` as MessageKey));
     append("assistant", t(`faq.${id}.answer` as MessageKey));
   }
 
@@ -213,7 +213,7 @@ export default function QuestionsAndAnswersScreen() {
           maxLength={QUESTION_MAX_LENGTH}
           disabled={!assistantOn || isLimit}
           busy={pending}
-          hint={assistantOn ? undefined : t("assistant.comingSoon")}
+          hint={assistantOff ? t("assistant.comingSoon") : undefined}
         />
       </KeyboardAvoidingView>
     </SafeAreaView>

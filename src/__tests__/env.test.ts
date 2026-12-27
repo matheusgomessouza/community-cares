@@ -60,4 +60,14 @@ describe("env", () => {
   it("refuses a missing client id", () => {
     expect(() => loadEnv({ ...VALID, EXPO_PUBLIC_CLIENT_ID: undefined })).toThrow("EXPO_PUBLIC_CLIENT_ID");
   });
+
+  it.each(["true", "", "yes"])("keeps the assistant flag %j", (flag) => {
+    expect(loadEnv({ ...VALID, EXPO_PUBLIC_ASSISTANT_ENABLED: flag }).EXPO_PUBLIC_ASSISTANT_ENABLED).toBe(flag);
+  });
+
+  it("starts without the assistant flag", () => {
+    expect(
+      loadEnv({ ...VALID, EXPO_PUBLIC_ASSISTANT_ENABLED: undefined }).EXPO_PUBLIC_ASSISTANT_ENABLED
+    ).toBeUndefined();
+  });
 });
