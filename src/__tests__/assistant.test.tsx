@@ -270,7 +270,7 @@ describe("Questions and answers for a signed-out person", () => {
 
     expect(screen.queryByTestId("privacy-notice")).toBeNull();
     expect(screen.getByLabelText("Your question").props.editable).toBe(false);
-    expect(screen.getByText("Sign in to ask your own question.")).toBeTruthy();
+    expect(screen.getByTestId("composer-hint").props.children).toBe("Sign in to ask your own question.");
     expect(screen.queryByText(/The AI assistant is coming soon/)).toBeNull();
 
     fireEvent.press(screen.getByRole("button", { name: "Is the app free?" }));
@@ -295,14 +295,12 @@ describe("Questions and answers for a signed-out person", () => {
     await renderScreen();
 
     expect(screen.getByLabelText("Your question").props.editable).toBe(false);
-    expect(screen.queryByText(/The AI assistant is coming soon/)).toBeNull();
-    expect(screen.queryByText(/Sign in to ask/)).toBeNull();
+    expect(screen.queryByTestId("composer-hint")).toBeNull();
 
     await act(async () => resolve("rt"));
 
     expect(screen.getByLabelText("Your question").props.editable).toBe(true);
-    expect(screen.queryByText(/The AI assistant is coming soon/)).toBeNull();
-    expect(screen.queryByText(/Sign in to ask/)).toBeNull();
+    expect(screen.queryByTestId("composer-hint")).toBeNull();
     expect(screen.getByTestId("privacy-notice")).toBeTruthy();
   });
 });
