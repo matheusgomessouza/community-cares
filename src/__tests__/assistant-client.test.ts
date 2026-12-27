@@ -141,6 +141,18 @@ describe("assistantClient", () => {
     ]);
   });
 
+  it.each([429, 400, 500])("logs only the status of a %i, never the question", async (status) => {
+    const error = axiosError(status, { reason: "limit" });
+    expect(error.config.data).toBe(QUESTION);
+    mockPost.mockRejectedValue(error);
+
+    await ask();
+
+    expect(log.mock.calls).toEqual([
+      [`Unable to ask the assistant /postAssistantMessage: ${status}`],
+    ]);
+  });
+
   it("refreshes the session after a 401 and asks again with the new token", async () => {
     mockPost
       .mockRejectedValueOnce(axiosError(401))

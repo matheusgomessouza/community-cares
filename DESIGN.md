@@ -194,8 +194,8 @@ to false. Layouts must still work at 200 % text size.
 - The `.pen` frames of the Questions and answers screen and the Achievements
   screen. This file defines those screens until the frames exist; the frames
   must follow this file.
-- The server route and the OpenRouter configuration (ADR-001). The screen runs
-  without them.
+- The server route and the model provider configuration (ADR-001). The screen
+  runs without them.
 - A toast for an unlock that the server grants without an app event (an
   approved suggestion). That unlock shows on the next read of the profile.
 - The `.pen` frames of the Ranking screen, its sheets and the legal links. This
