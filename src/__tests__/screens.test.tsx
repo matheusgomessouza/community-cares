@@ -94,10 +94,8 @@ jest.mock("../env", () => ({
   env: { EXPO_PUBLIC_CLIENT_ID: "client", EXPO_PUBLIC_API: "https://api.example.test" },
 }));
 
-const mockDeleteToken = jest.fn();
 jest.mock("@services/github-auth", () => ({
   GITHUB_SCOPES: ["read:user"],
-  deleteGithubToken: () => mockDeleteToken(),
 }));
 
 const mockClearSession = jest.fn();
@@ -718,14 +716,14 @@ describe("Sign-in screen", () => {
 });
 
 describe("Launch screen", () => {
-  it("sends an install without a server session to the sign-in and removes its GitHub token", async () => {
+  it("sends an install without a server session to the sign-in and removes every token", async () => {
     mockGetRefreshToken.mockResolvedValue(null);
     renderWithContexts(<LaunchScreen />);
 
     await act(async () => {});
     expect(mockRedirect).toHaveBeenCalledWith("/signin");
     expect(mockRedirect).not.toHaveBeenCalledWith("/map");
-    expect(mockDeleteToken).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a signed-in install on the map", async () => {
@@ -734,7 +732,7 @@ describe("Launch screen", () => {
     await act(async () => {});
     expect(mockRedirect).toHaveBeenCalledWith("/map");
     expect(mockRedirect).not.toHaveBeenCalledWith("/signin");
-    expect(mockDeleteToken).not.toHaveBeenCalled();
+    expect(mockClearSession).not.toHaveBeenCalled();
   });
 });
 

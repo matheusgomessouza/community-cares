@@ -2,8 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { Redirect } from "expo-router";
 
 import AuthenticationContext from "@contexts/authentication";
-import { deleteGithubToken } from "@services/github-auth";
-import { getRefreshToken } from "@services/session";
+import { clearSession, getRefreshToken } from "@services/session";
 import { errorName } from "@services/error-name";
 
 export default function LaunchScreen() {
@@ -15,9 +14,10 @@ export default function LaunchScreen() {
     try {
       const session = await getRefreshToken();
       if (!session) {
-        // Builds before ADR-002 kept only the GitHub token. Those users sign
-        // in again once, with the 18+ confirmation, to get a server session.
-        await deleteGithubToken();
+        // Builds before ADR-002 kept only the GitHub token, and a write that
+        // stops halfway can keep an access token. Without a refresh token the
+        // user signs in again, so no other token may stay on the device.
+        await clearSession();
       }
       setHasToken(!!session);
     } catch (error) {
