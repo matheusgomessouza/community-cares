@@ -39,7 +39,11 @@ export function Composer({
 
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom + space[2] }]}>
-      {!!hint && <Text style={styles.hint}>{hint}</Text>}
+      {!!hint && (
+        <Text testID="composer-hint" style={styles.hint}>
+          {hint}
+        </Text>
+      )}
       <View style={styles.row}>
         <TextInput
           testID="composer-input"

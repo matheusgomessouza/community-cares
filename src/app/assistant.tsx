@@ -56,7 +56,6 @@ export default function QuestionsAndAnswersScreen() {
   const reduceMotion = useReducedMotion();
   const signedIn = useSignedIn();
   const assistantOn = assistantClient !== null && signedIn === true;
-  const assistantOff = assistantClient === null || signedIn === false;
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -117,6 +116,10 @@ export default function QuestionsAndAnswersScreen() {
   }
 
   const isLimit = failure?.reason === "limit";
+
+  let composerHint: string | undefined;
+  if (assistantClient === null) composerHint = t("assistant.comingSoon");
+  else if (signedIn === false) composerHint = t("assistant.signInToAsk");
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
@@ -213,7 +216,7 @@ export default function QuestionsAndAnswersScreen() {
           maxLength={QUESTION_MAX_LENGTH}
           disabled={!assistantOn || isLimit}
           busy={pending}
-          hint={assistantOff ? t("assistant.comingSoon") : undefined}
+          hint={composerHint}
         />
       </KeyboardAvoidingView>
     </SafeAreaView>

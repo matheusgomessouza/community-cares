@@ -95,6 +95,17 @@ describe("Questions and answers without an assistant client", () => {
     expect(screen.getByText("Yes. Community Cares is free for everyone.")).toBeTruthy();
   });
 
+  it.each([
+    ["a session", "rt"],
+    ["no session", null],
+  ])("says that the assistant comes soon with %s", async (_name, token) => {
+    mockGetRefreshToken.mockResolvedValue(token);
+    await renderScreen();
+
+    expect(screen.getByText(/The AI assistant is coming soon/)).toBeTruthy();
+    expect(screen.queryByText(/Sign in to ask/)).toBeNull();
+  });
+
   it("keeps the send button off", async () => {
     await renderScreen();
 
@@ -259,7 +270,8 @@ describe("Questions and answers for a signed-out person", () => {
 
     expect(screen.queryByTestId("privacy-notice")).toBeNull();
     expect(screen.getByLabelText("Your question").props.editable).toBe(false);
-    expect(screen.getByText(/The AI assistant is coming soon/)).toBeTruthy();
+    expect(screen.getByTestId("composer-hint").props.children).toBe("Sign in to ask your own question.");
+    expect(screen.queryByText(/The AI assistant is coming soon/)).toBeNull();
 
     fireEvent.press(screen.getByRole("button", { name: "Is the app free?" }));
 
@@ -268,17 +280,27 @@ describe("Questions and answers for a signed-out person", () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain("rt-secret");
   });
 
+  it("asks for the sign-in in Portuguese", async () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    mockGetRefreshToken.mockResolvedValue(null);
+    await renderScreen();
+
+    expect(screen.getByText("Entre para fazer a sua pergunta.")).toBeTruthy();
+    expect(screen.queryByText(/O assistente com IA chega em breve/)).toBeNull();
+  });
+
   it("keeps the composer closed with no hint until the phone reads the session", async () => {
     let resolve: (token: string) => void = () => undefined;
     mockGetRefreshToken.mockReturnValue(new Promise<string>((r) => (resolve = r)));
     await renderScreen();
 
     expect(screen.getByLabelText("Your question").props.editable).toBe(false);
-    expect(screen.queryByText(/The AI assistant is coming soon/)).toBeNull();
+    expect(screen.queryByTestId("composer-hint")).toBeNull();
 
     await act(async () => resolve("rt"));
 
     expect(screen.getByLabelText("Your question").props.editable).toBe(true);
+    expect(screen.queryByTestId("composer-hint")).toBeNull();
     expect(screen.getByTestId("privacy-notice")).toBeTruthy();
   });
 });
