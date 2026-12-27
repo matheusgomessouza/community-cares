@@ -42,9 +42,21 @@ jest.mock("@services/assistant", () => ({
 }));
 
 const mockGetRefreshToken = jest.fn();
+const mockSettledListeners = new Set<() => void>();
 jest.mock("@services/session", () => ({
   getRefreshToken: () => mockGetRefreshToken(),
+  onSessionSettled: (listener: () => void) => {
+    mockSettledListeners.add(listener);
+    return () => mockSettledListeners.delete(listener);
+  },
 }));
+
+async function settleSession(token: string | null) {
+  mockGetRefreshToken.mockResolvedValue(token);
+  await act(async () => {
+    for (const listener of mockSettledListeners) listener();
+  });
+}
 
 import QuestionsAndAnswersScreen from "../app/assistant";
 
@@ -287,6 +299,48 @@ describe("Questions and answers for a signed-out person", () => {
 
     expect(screen.getByText("Entre para fazer a sua pergunta.")).toBeTruthy();
     expect(screen.queryByText(/O assistente com IA chega em breve/)).toBeNull();
+  });
+
+  it("opens the composer when the person signs in on another screen", async () => {
+    mockGetRefreshToken.mockResolvedValue(null);
+    await renderScreen();
+    expect(screen.getByLabelText("Your question").props.editable).toBe(false);
+
+    await settleSession("rt");
+
+    expect(screen.getByLabelText("Your question").props.editable).toBe(true);
+    expect(screen.queryByTestId("composer-hint")).toBeNull();
+  });
+
+  it("closes the composer when the person signs out on another screen", async () => {
+    await renderScreen();
+    expect(screen.getByLabelText("Your question").props.editable).toBe(true);
+
+    await settleSession(null);
+
+    expect(screen.getByLabelText("Your question").props.editable).toBe(false);
+    expect(screen.getByTestId("composer-hint").props.children).toBe("Sign in to ask your own question.");
+  });
+
+  it("keeps the result of the last read when an older read answers later", async () => {
+    let resolveFirst: (token: string | null) => void = () => undefined;
+    mockGetRefreshToken.mockReturnValueOnce(new Promise<string | null>((r) => (resolveFirst = r)));
+    await renderScreen();
+
+    await settleSession(null);
+    await act(async () => resolveFirst("rt"));
+
+    expect(screen.getByLabelText("Your question").props.editable).toBe(false);
+  });
+
+  it("stops listening after the screen closes", async () => {
+    render(<QuestionsAndAnswersScreen />);
+    await act(async () => undefined);
+    expect(mockSettledListeners.size).toBe(1);
+
+    screen.unmount();
+
+    expect(mockSettledListeners.size).toBe(0);
   });
 
   it("keeps the composer closed with no hint until the phone reads the session", async () => {

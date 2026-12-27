@@ -74,6 +74,12 @@ function isAccountMissing(error: unknown) {
 
 let refreshing: { epoch: number; promise: Promise<string> } | null = null;
 
+// Every call of the session waits for the shared refresh, so a dead connection
+// held all of them with no limit. The budget covers the start of the free
+// server. If the server rotates the pair after the app stops waiting, the
+// next refresh gets 401 and the user signs in again.
+export const REFRESH_TIMEOUT_MS = 90_000;
+
 // The server rotates the refresh token: a 2nd refresh with the same token
 // gets 401 and would end the session. Parallel 401s of 1 session share 1
 // refresh; a call of the next session never joins it.
@@ -89,9 +95,11 @@ function refreshAccessToken(epoch: number): Promise<string> {
       if (!refreshToken || sessionEpoch() !== epoch) throw new SessionExpiredError();
       let response;
       try {
-        response = await communityCaresServerInstance.post<ServerSession>("/auth/refresh", {
-          refresh_token: refreshToken,
-        });
+        response = await communityCaresServerInstance.post<ServerSession>(
+          "/auth/refresh",
+          { refresh_token: refreshToken },
+          { timeout: REFRESH_TIMEOUT_MS }
+        );
       } catch (error) {
         if (isUnauthorized(error)) throw new SessionExpiredError();
         throw error;

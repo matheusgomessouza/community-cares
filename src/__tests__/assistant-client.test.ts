@@ -160,7 +160,12 @@ describe("assistantClient", () => {
       .mockResolvedValueOnce({ status: 200, data: { text: "Answer." } });
 
     await expect(ask()).resolves.toEqual({ ok: true, text: "Answer." });
-    expect(mockPost).toHaveBeenNthCalledWith(2, "/auth/refresh", { refresh_token: "rt-1" });
+    expect(mockPost).toHaveBeenNthCalledWith(
+      2,
+      "/auth/refresh",
+      { refresh_token: "rt-1" },
+      { timeout: 90_000 }
+    );
     expect(mockPost).toHaveBeenNthCalledWith(
       3,
       "/assistant/messages",
