@@ -1,7 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
 import {
-  deleteGithubToken,
   GITHUB_SCOPES,
   GITHUB_TOKEN_KEY,
   removeLegacyToken,
@@ -92,36 +91,4 @@ describe("removeLegacyToken", () => {
 
 it("asks GitHub for read access to the profile and the e-mail only", () => {
   expect(GITHUB_SCOPES).toEqual(["read:user", "user:email"]);
-});
-
-describe("deleteGithubToken", () => {
-  it("confirms the logout when the token is gone", async () => {
-    store.set(GITHUB_TOKEN_KEY, "gho_github_token");
-
-    expect(await deleteGithubToken()).toBe(true);
-    expect(store.has(GITHUB_TOKEN_KEY)).toBe(false);
-  });
-
-  it("tries again when the first delete fails", async () => {
-    store.set(GITHUB_TOKEN_KEY, "gho_github_token");
-    jest.mocked(SecureStore.deleteItemAsync).mockRejectedValueOnce(new Error("keychain busy"));
-    const log = jest.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(await deleteGithubToken()).toBe(true);
-    expect(store.has(GITHUB_TOKEN_KEY)).toBe(false);
-    log.mockRestore();
-  });
-
-  it("refuses the logout while the token stays on the device", async () => {
-    store.set(GITHUB_TOKEN_KEY, "gho_github_token");
-    jest
-      .mocked(SecureStore.deleteItemAsync)
-      .mockRejectedValueOnce(new Error("keychain locked"))
-      .mockRejectedValueOnce(new Error("keychain locked"));
-    const log = jest.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(await deleteGithubToken()).toBe(false);
-    expect(store.get(GITHUB_TOKEN_KEY)).toBe("gho_github_token");
-    log.mockRestore();
-  });
 });

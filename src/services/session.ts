@@ -42,6 +42,28 @@ function startEpoch() {
   for (const listener of changeListeners) listener();
 }
 
+// onSessionChange runs before the sign-in or the sign-out writes the keys, so
+// a listener that reads the keys there gets the old session.
+const settledListeners = new Set<() => void>();
+
+export function onSessionSettled(listener: () => void): () => void {
+  settledListeners.add(listener);
+  return () => {
+    settledListeners.delete(listener);
+  };
+}
+
+function notifySettled() {
+  for (const listener of settledListeners) listener();
+}
+
+function startEpochAndWrite(task: () => Promise<boolean>): Promise<boolean> {
+  startEpoch();
+  const run = inStoreChain(task);
+  run.then(notifySettled, notifySettled);
+  return run;
+}
+
 // Every write of the token pair runs in this chain. Without it, a refresh
 // could check the epoch, a sign-out could delete the keys, and the refresh
 // could then write the old pair back.
@@ -55,8 +77,7 @@ function inStoreChain<T>(task: () => Promise<T>): Promise<T> {
 
 // For a new sign-in. A refresh uses saveRefreshedSession.
 export function saveSession(session?: Partial<ServerSession>): Promise<boolean> {
-  startEpoch();
-  return inStoreChain(() => writeSession(session));
+  return startEpochAndWrite(() => writeSession(session));
 }
 
 // The refresh saves its rotated pair only if the session that asked for it is
@@ -106,8 +127,7 @@ export function getRefreshToken(): Promise<string | null> {
 // sign-out or an account deletion must not finish while a token is still on
 // the device.
 export function clearSession(attempts = 2): Promise<boolean> {
-  startEpoch();
-  return inStoreChain(() => removeAllKeys(attempts));
+  return startEpochAndWrite(() => removeAllKeys(attempts));
 }
 
 async function removeAllKeys(attempts: number): Promise<boolean> {

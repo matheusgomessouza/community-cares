@@ -94,24 +94,25 @@ jest.mock("../env", () => ({
   env: { EXPO_PUBLIC_CLIENT_ID: "client", EXPO_PUBLIC_API: "https://api.example.test" },
 }));
 
-const mockDeleteToken = jest.fn();
 jest.mock("@services/github-auth", () => ({
   GITHUB_SCOPES: ["read:user"],
-  deleteGithubToken: () => mockDeleteToken(),
 }));
 
 const mockClearSession = jest.fn();
 const mockGetRefreshToken = jest.fn();
+const mockEpoch = { current: 0 };
 jest.mock("@services/session", () => {
   class SessionExpiredError extends Error {}
   return {
     SessionExpiredError,
     clearSession: () => mockClearSession(),
     getRefreshToken: () => mockGetRefreshToken(),
+    sessionEpoch: () => mockEpoch.current,
   };
 });
 
 const mockGetLocations = jest.fn();
+const mockGetUserData = jest.fn();
 const mockDeleteAccount = jest.fn();
 const mockPostLogout = jest.fn();
 const mockGetAchievements = jest.fn();
@@ -128,7 +129,7 @@ jest.mock("@services/index", () => ({
     putNickname: (nickname: string) => mockPutNickname(nickname),
     putRankingConsent: (optIn: boolean) => mockPutRankingConsent(optIn),
   },
-  GitHubService: { getUserData: async () => undefined },
+  GitHubService: { getUserData: () => mockGetUserData() },
 }));
 
 const mockTrack = jest.fn();
@@ -331,6 +332,9 @@ async function renderProfile(auth: Partial<interfaces.AuthenticationContextProps
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockEpoch.current = 0;
+  mockGetUserData.mockReset();
+  mockGetUserData.mockResolvedValue(undefined);
   mockUnlockListeners.clear();
   mockResetListeners.clear();
   mockGetAchievements.mockReset();
@@ -718,14 +722,27 @@ describe("Sign-in screen", () => {
 });
 
 describe("Launch screen", () => {
-  it("sends an install without a server session to the sign-in and removes its GitHub token", async () => {
+  it("sends an install without a server session to the sign-in and removes every token", async () => {
     mockGetRefreshToken.mockResolvedValue(null);
     renderWithContexts(<LaunchScreen />);
 
     await act(async () => {});
     expect(mockRedirect).toHaveBeenCalledWith("/signin");
     expect(mockRedirect).not.toHaveBeenCalledWith("/map");
-    expect(mockDeleteToken).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits until the tokens are gone before it opens the sign-in", async () => {
+    mockGetRefreshToken.mockResolvedValue(null);
+    let cleared: (value: boolean) => void = () => undefined;
+    mockClearSession.mockReturnValue(new Promise<boolean>((r) => (cleared = r)));
+    renderWithContexts(<LaunchScreen />);
+
+    await act(async () => {});
+    expect(mockRedirect).not.toHaveBeenCalled();
+
+    await act(async () => cleared(true));
+    expect(mockRedirect).toHaveBeenCalledWith("/signin");
   });
 
   it("keeps a signed-in install on the map", async () => {
@@ -734,7 +751,7 @@ describe("Launch screen", () => {
     await act(async () => {});
     expect(mockRedirect).toHaveBeenCalledWith("/map");
     expect(mockRedirect).not.toHaveBeenCalledWith("/signin");
-    expect(mockDeleteToken).not.toHaveBeenCalled();
+    expect(mockClearSession).not.toHaveBeenCalled();
   });
 });
 
@@ -783,6 +800,26 @@ async function renderMap(
 }
 
 describe("Map screen", () => {
+  const github = { name: "Ana", avatar_url: "a.png", bio: "", login: "ana", location: "" };
+
+  it("writes the GitHub profile of the current account", async () => {
+    mockGetUserData.mockResolvedValue(github);
+    const { authValue } = await renderMap();
+
+    expect(authValue.setProfileInfo).toHaveBeenCalledWith(github);
+  });
+
+  it("drops a GitHub profile that answers after the session changed", async () => {
+    let answer: (value: typeof github) => void = () => undefined;
+    mockGetUserData.mockReturnValue(new Promise((r) => (answer = r)));
+    const { authValue } = await renderMap();
+
+    mockEpoch.current = 1;
+    await act(async () => answer(github));
+
+    expect(authValue.setProfileInfo).not.toHaveBeenCalled();
+  });
+
   it("places one marker per known location type", async () => {
     await renderMap();
 

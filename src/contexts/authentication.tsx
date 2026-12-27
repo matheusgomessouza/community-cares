@@ -3,7 +3,7 @@ import * as interfaces from "../interfaces";
 import * as Services from "@services/index";
 import { removeLegacyToken, saveGithubToken } from "@services/github-auth";
 import { errorName } from "@services/error-name";
-import { clearSession, saveSession } from "@services/session";
+import { clearSession, onSessionChange, saveSession } from "@services/session";
 
 const AuthenticationContext =
   createContext<interfaces.AuthenticationContextProps>(
@@ -20,6 +20,11 @@ export function AuthenticationProvider({
     interfaces.UserDataProps | undefined
   >({} as interfaces.UserDataProps | undefined);
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
+
+  // The map writes the GitHub profile only when GitHub answers. A Google
+  // sign-in gets no GitHub profile, so the profile of the previous account
+  // stayed on the profile screen.
+  useEffect(() => onSessionChange(() => setProfileInfo(undefined)), []);
 
   // The provider wraps every route, so a launch by deep link that skips the
   // index screen also removes the old token.

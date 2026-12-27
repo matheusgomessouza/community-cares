@@ -6,6 +6,7 @@ import {
   SessionExpiredError,
   clearSession,
   onSessionChange,
+  onSessionSettled,
   saveSession,
   sessionEpoch,
 } from "@services/session";
@@ -21,6 +22,7 @@ import {
   putNickname,
   putRankingConsent,
   RankingRefusedError,
+  REFRESH_TIMEOUT_MS,
 } from "@services/community-cares";
 
 const mockPost = jest.fn();
@@ -99,6 +101,39 @@ describe("saveSession", () => {
 
     expect(await saveSession({ access_token: "at-1" })).toBe(false);
     expect(store.size).toBe(0);
+  });
+});
+
+describe("onSessionSettled", () => {
+  it("runs after the sign-in and the sign-out change the keys, and onSessionChange runs before", async () => {
+    store.set(REFRESH_TOKEN_KEY, "rt-old");
+    const seenAtChange: Array<string | undefined> = [];
+    const seenAtSettled: Array<string | undefined> = [];
+    const stopChange = onSessionChange(() => seenAtChange.push(store.get(REFRESH_TOKEN_KEY)));
+    const stopSettled = onSessionSettled(() => seenAtSettled.push(store.get(REFRESH_TOKEN_KEY)));
+
+    await saveSession({ access_token: "at-new", refresh_token: "rt-new" });
+    await clearSession();
+
+    expect(seenAtChange).toEqual(["rt-old", "rt-new"]);
+    expect(seenAtSettled).toEqual(["rt-new", undefined]);
+
+    stopChange();
+    stopSettled();
+    await saveSession({ access_token: "at-3", refresh_token: "rt-3" });
+    expect(seenAtSettled).toHaveLength(2);
+  });
+
+  it("runs also when the write rejects", async () => {
+    store.set(REFRESH_TOKEN_KEY, "rt-old");
+    const settled = jest.fn();
+    const stop = onSessionSettled(settled);
+    // A sign-in answer with no refresh token deletes the keys with no catch.
+    jest.mocked(SecureStore.deleteItemAsync).mockRejectedValueOnce(new Error("keychain busy"));
+
+    await expect(saveSession({ access_token: "at-1" })).rejects.toThrow("keychain busy");
+    expect(settled).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
 
@@ -184,10 +219,39 @@ describe("deleteAccount", () => {
 
     await deleteAccount();
 
-    expect(mockPost).toHaveBeenCalledWith("/auth/refresh", { refresh_token: "rt-old" });
+    expect(mockPost).toHaveBeenCalledWith(
+      "/auth/refresh",
+      { refresh_token: "rt-old" },
+      { timeout: REFRESH_TIMEOUT_MS }
+    );
     expect(mockDelete).toHaveBeenLastCalledWith("/me", {
       headers: { Authorization: "Bearer at-new" },
     });
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-new");
+  });
+
+  it("stops waiting for a refresh that never answers and keeps the session for the next call", async () => {
+    expect(REFRESH_TIMEOUT_MS).toBe(90_000);
+    mockDelete.mockRejectedValue(axiosError(401, "at-old"));
+    const timeout = Object.assign(new Error("timeout of 90000ms exceeded"), {
+      isAxiosError: true,
+      code: "ECONNABORTED",
+      config: { data: "rt-old" },
+    });
+    mockPost.mockRejectedValueOnce(timeout);
+
+    await expect(deleteAccount()).rejects.toBe(timeout);
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-old");
+
+    mockDelete.mockReset();
+    mockDelete
+      .mockRejectedValueOnce(axiosError(401, "at-old"))
+      .mockResolvedValueOnce({ status: 204 });
+    mockPost.mockResolvedValueOnce({ data: { access_token: "at-new", refresh_token: "rt-new" } });
+
+    await deleteAccount();
+
+    expect(mockPost).toHaveBeenCalledTimes(2);
     expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-new");
   });
 
@@ -235,6 +299,23 @@ describe("deleteAccount", () => {
 
     await expect(deleteAccount()).rejects.not.toBeInstanceOf(SessionExpiredError);
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("keeps the session when the refresh gets 429 and refreshes again on the next call", async () => {
+    mockDelete.mockRejectedValueOnce(axiosError(401, "at-old"));
+    mockPost.mockRejectedValueOnce(axiosError(429));
+
+    await expect(deleteAccount()).rejects.not.toBeInstanceOf(SessionExpiredError);
+    expect(store.get(ACCESS_TOKEN_KEY)).toBe("at-old");
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-old");
+
+    mockDelete
+      .mockRejectedValueOnce(axiosError(401, "at-old"))
+      .mockResolvedValueOnce({ status: 204 });
+    mockPost.mockResolvedValueOnce({ data: { access_token: "at-new", refresh_token: "rt-new" } });
+
+    await deleteAccount();
+    expect(mockPost).toHaveBeenCalledTimes(2);
   });
 
   it("ends the session when the refresh token is refused", async () => {
