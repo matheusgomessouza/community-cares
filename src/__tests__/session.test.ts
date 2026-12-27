@@ -301,6 +301,23 @@ describe("deleteAccount", () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
+  it("keeps the session when the refresh gets 429 and refreshes again on the next call", async () => {
+    mockDelete.mockRejectedValueOnce(axiosError(401, "at-old"));
+    mockPost.mockRejectedValueOnce(axiosError(429));
+
+    await expect(deleteAccount()).rejects.not.toBeInstanceOf(SessionExpiredError);
+    expect(store.get(ACCESS_TOKEN_KEY)).toBe("at-old");
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe("rt-old");
+
+    mockDelete
+      .mockRejectedValueOnce(axiosError(401, "at-old"))
+      .mockResolvedValueOnce({ status: 204 });
+    mockPost.mockResolvedValueOnce({ data: { access_token: "at-new", refresh_token: "rt-new" } });
+
+    await deleteAccount();
+    expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+
   it("ends the session when the refresh token is refused", async () => {
     mockDelete.mockRejectedValue(axiosError(401));
     mockPost.mockRejectedValue(axiosError(401, "rt-old"));

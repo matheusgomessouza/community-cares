@@ -13,6 +13,7 @@ import AuthenticationContext from "@contexts/authentication";
 import * as interfaces from "@interfaces/index";
 import * as Services from "@services/index";
 import { appEvents } from "@services/events";
+import { sessionEpoch } from "@services/session";
 import { setToastOffset } from "@services/toast-offset";
 import { Avatar } from "@components/ui/Avatar";
 import { BottomSheet } from "@components/ui/BottomSheet";
@@ -189,9 +190,12 @@ export default function MapScreen() {
   }
 
   async function getGitHubUserData() {
+    // A late answer for the previous account must not write its profile
+    // after a sign-out or a new sign-in cleared it.
+    const epoch = sessionEpoch();
     try {
       const res = await Services.GitHubService.getUserData();
-      if (res) {
+      if (res && mounted.current && sessionEpoch() === epoch) {
         setProfileInfo({
           name: res.name,
           avatar_url: res.avatar_url,
