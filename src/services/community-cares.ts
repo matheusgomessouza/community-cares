@@ -9,6 +9,7 @@ import {
 } from "./session";
 import * as interfaces from "@interfaces/index";
 import { RANKING_TEXT_VERSION } from "@constants/legal";
+import type { AppLocale } from "@i18n/index";
 import { env } from "../env";
 import { errorName } from "./error-name";
 
@@ -247,6 +248,33 @@ export async function postEvent(event: AppEvent, epoch?: number): Promise<EventR
   } catch (error) {
     if (axios.isAxiosError(error)) {
       console.error(`Unable to send the event /postEvent: ${error.response?.status ?? error.code}`);
+    }
+    throw error;
+  }
+}
+
+// The free server can sleep, and the first request waits while it starts.
+const ASSISTANT_TIMEOUT_MS = 60_000;
+
+// The log keeps only the status: the axios error holds the question.
+export async function postAssistantMessage(
+  question: string,
+  locale: AppLocale
+): Promise<{ status: number; data: unknown }> {
+  try {
+    const { status, data } = await withSession((headers) =>
+      communityCaresServerInstance.post<unknown>(
+        "/assistant/messages",
+        { question, locale },
+        { headers, timeout: ASSISTANT_TIMEOUT_MS }
+      )
+    );
+    return { status, data };
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      console.error(
+        `Unable to ask the assistant /postAssistantMessage: ${error.response?.status ?? error.code}`
+      );
     }
     throw error;
   }

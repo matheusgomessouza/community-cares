@@ -41,7 +41,17 @@ jest.mock("@services/assistant", () => ({
   },
 }));
 
+const mockGetRefreshToken = jest.fn();
+jest.mock("@services/session", () => ({
+  getRefreshToken: () => mockGetRefreshToken(),
+}));
+
 import QuestionsAndAnswersScreen from "../app/assistant";
+
+async function renderScreen() {
+  render(<QuestionsAndAnswersScreen />);
+  await act(async () => undefined);
+}
 
 function deferred() {
   let resolve: (value: AssistantReply) => void = () => undefined;
@@ -53,12 +63,13 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockLocales.current = [{ languageCode: "en" }];
   mockClient.current = null;
+  mockGetRefreshToken.mockResolvedValue("rt");
 });
 
 describe("Questions and answers without an assistant client", () => {
-  it("lists the 5 common questions in Portuguese and closes the composer", () => {
+  it("lists the 5 common questions in Portuguese and closes the composer", async () => {
     mockLocales.current = [{ languageCode: "pt" }];
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     expect(screen.getByRole("header", { name: "Perguntas e respostas" })).toBeTruthy();
     for (const question of [
@@ -75,8 +86,8 @@ describe("Questions and answers without an assistant client", () => {
     expect(screen.queryByTestId("privacy-notice")).toBeNull();
   });
 
-  it("answers a common question with the approved text", () => {
-    render(<QuestionsAndAnswersScreen />);
+  it("answers a common question with the approved text", async () => {
+    await renderScreen();
 
     fireEvent.press(screen.getByRole("button", { name: "Is the app free?" }));
 
@@ -84,16 +95,16 @@ describe("Questions and answers without an assistant client", () => {
     expect(screen.getByText("Yes. Community Cares is free for everyone.")).toBeTruthy();
   });
 
-  it("keeps the send button off", () => {
-    render(<QuestionsAndAnswersScreen />);
+  it("keeps the send button off", async () => {
+    await renderScreen();
 
     expect(screen.getByRole("button", { name: "Send" }).props.accessibilityState).toMatchObject({
       disabled: true,
     });
   });
 
-  it("goes back to the profile under it instead of adding a new profile", () => {
-    render(<QuestionsAndAnswersScreen />);
+  it("goes back to the profile under it instead of adding a new profile", async () => {
+    await renderScreen();
 
     fireEvent.press(screen.getByRole("button", { name: "Back" }));
     expect(mockDismissTo).toHaveBeenCalledWith("/profile");
@@ -104,7 +115,7 @@ describe("Questions and answers without an assistant client", () => {
 describe("Questions and answers with an assistant client", () => {
   it("warns about personal data until the first question", async () => {
     mockClient.current = jest.fn().mockResolvedValue({ ok: true, text: "Answer." });
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     expect(screen.getByText("Do not send personal data")).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText("Your question"), "Where can I eat?");
@@ -117,7 +128,7 @@ describe("Questions and answers with an assistant client", () => {
     const reply = deferred();
     mockClient.current = jest.fn().mockReturnValue(reply.promise);
     mockLocales.current = [{ languageCode: "pt" }];
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Sua pergunta"), "  Onde posso comer?  ");
     fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
@@ -134,9 +145,9 @@ describe("Questions and answers with an assistant client", () => {
     expect(screen.getByText("Na Cozinha Central.")).toBeTruthy();
   });
 
-  it("does not send a blank question", () => {
+  it("does not send a blank question", async () => {
     mockClient.current = jest.fn();
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Your question"), "   ");
     const send = screen.getByRole("button", { name: "Send" });
@@ -146,14 +157,16 @@ describe("Questions and answers with an assistant client", () => {
     expect(mockClient.current).not.toHaveBeenCalled();
   });
 
-  it("sends a common question to the client", async () => {
+  it("answers a common question from the FAQ text and does not call the client", async () => {
     mockClient.current = jest.fn().mockResolvedValue({ ok: true, text: "Free." });
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Is the app free?" })));
 
-    expect(mockClient.current).toHaveBeenCalledWith("Is the app free?", "en");
-    expect(screen.getByText("Free.")).toBeTruthy();
+    expect(screen.getAllByTestId("message-user")).toHaveLength(1);
+    expect(screen.getByText("Yes. Community Cares is free for everyone.")).toBeTruthy();
+    expect(mockClient.current).not.toHaveBeenCalled();
+    expect(screen.getByTestId("privacy-notice")).toBeTruthy();
   });
 
   it("retries a failed question without repeating it", async () => {
@@ -161,7 +174,7 @@ describe("Questions and answers with an assistant client", () => {
       .fn()
       .mockResolvedValueOnce({ ok: false, reason: "unavailable" })
       .mockResolvedValueOnce({ ok: true, text: "Second try." });
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Your question"), "Hello?");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send" })));
@@ -177,7 +190,7 @@ describe("Questions and answers with an assistant client", () => {
 
   it("treats a thrown error as an unavailable assistant", async () => {
     mockClient.current = jest.fn().mockRejectedValue(new Error("network"));
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Your question"), "Hello?");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send" })));
@@ -187,7 +200,7 @@ describe("Questions and answers with an assistant client", () => {
 
   it("stops at the daily limit with no retry", async () => {
     mockClient.current = jest.fn().mockResolvedValue({ ok: false, reason: "limit" });
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Your question"), "Hello?");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send" })));
@@ -201,7 +214,7 @@ describe("Questions and answers with an assistant client", () => {
   it("shows model text as plain text", async () => {
     const markup = "<b>bold</b> [link](https://example.test)";
     mockClient.current = jest.fn().mockResolvedValue({ ok: true, text: markup });
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Your question"), "Hello?");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send" })));
@@ -209,9 +222,9 @@ describe("Questions and answers with an assistant client", () => {
     expect(screen.getByText(markup)).toBeTruthy();
   });
 
-  it("shows the character counter from 80 % of the limit", () => {
+  it("shows the character counter from 80 % of the limit", async () => {
     mockClient.current = jest.fn();
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Your question"), "a".repeat(399));
     expect(screen.queryByText(/of 500 characters/)).toBeNull();
@@ -219,18 +232,61 @@ describe("Questions and answers with an assistant client", () => {
     expect(screen.getByText("400 of 500 characters")).toBeTruthy();
   });
 
-  it("caps the question length in the text box", () => {
+  it("caps the question length in the text box", async () => {
     mockClient.current = jest.fn();
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     expect(screen.getByLabelText("Your question").props.maxLength).toBe(500);
   });
 });
 
-describe("Questions and answers text scaling", () => {
-  it("never turns off font scaling and never fixes a text height", () => {
+describe("Questions and answers for a signed-out person", () => {
+  let log: jest.SpyInstance;
+
+  beforeEach(() => {
     mockClient.current = jest.fn();
-    render(<QuestionsAndAnswersScreen />);
+    log = jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => log.mockRestore());
+
+  it.each([
+    ["no session is on the phone", () => mockGetRefreshToken.mockResolvedValue(null)],
+    ["the phone cannot read the session", () => mockGetRefreshToken.mockRejectedValue(new Error("rt-secret"))],
+  ])("answers from the FAQ text and closes the composer when %s", async (_name, arrange) => {
+    arrange();
+    await renderScreen();
+
+    expect(screen.queryByTestId("privacy-notice")).toBeNull();
+    expect(screen.getByLabelText("Your question").props.editable).toBe(false);
+    expect(screen.getByText(/The AI assistant is coming soon/)).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "Is the app free?" }));
+
+    expect(screen.getByText("Yes. Community Cares is free for everyone.")).toBeTruthy();
+    expect(mockClient.current).not.toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("rt-secret");
+  });
+
+  it("keeps the composer closed with no hint until the phone reads the session", async () => {
+    let resolve: (token: string) => void = () => undefined;
+    mockGetRefreshToken.mockReturnValue(new Promise<string>((r) => (resolve = r)));
+    await renderScreen();
+
+    expect(screen.getByLabelText("Your question").props.editable).toBe(false);
+    expect(screen.queryByText(/The AI assistant is coming soon/)).toBeNull();
+
+    await act(async () => resolve("rt"));
+
+    expect(screen.getByLabelText("Your question").props.editable).toBe(true);
+    expect(screen.getByTestId("privacy-notice")).toBeTruthy();
+  });
+});
+
+describe("Questions and answers text scaling", () => {
+  it("never turns off font scaling and never fixes a text height", async () => {
+    mockClient.current = jest.fn();
+    await renderScreen();
 
     for (const node of screen.UNSAFE_getAllByType(Text)) {
       expect(node.props.allowFontScaling).not.toBe(false);
@@ -243,7 +299,7 @@ describe("Questions and answers text scaling", () => {
 describe("Inline alert action", () => {
   it("keeps a 44 px touch target", async () => {
     mockClient.current = jest.fn().mockResolvedValue({ ok: false, reason: "unavailable" });
-    render(<QuestionsAndAnswersScreen />);
+    await renderScreen();
 
     fireEvent.changeText(screen.getByLabelText("Your question"), "Hello?");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send" })));
