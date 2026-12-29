@@ -2,6 +2,8 @@
 // eslint-disable-next-line no-undef
 module.exports = {
   preset: "jest-expo",
+  // Worklets 0.13 loads its native part in Jest unless the resolver picks the web build.
+  resolver: "react-native-reanimated/jest/resolver",
   globalSetup: "./jest.global-setup.js",
   setupFilesAfterEnv: ["./setupTests.ts"],
   // Metro reads the paths of tsconfig.json. Jest needs the same aliases.

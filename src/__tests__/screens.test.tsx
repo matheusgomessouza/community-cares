@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
-import { AccessibilityInfo, Alert, AppState, Linking, Platform, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo, Alert, AppState, Linking, Platform, StyleSheet } from "react-native";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+
+// A press inside act(async () => { ... }) has no await. In RNTL 14, an awaited
+// fireEvent waits for an async handler, and these tests hold that promise open
+// to check the screen while the handler runs.
 
 import AuthenticationContext from "@contexts/authentication";
 import UsabilityContext from "@contexts/usability";
@@ -288,7 +292,7 @@ const OUT_OF_RANKING = rankingResponse(
   { me: null }
 );
 
-function renderWithContexts(
+async function renderWithContexts(
   ui: ReactNode,
   auth: Partial<interfaces.AuthenticationContextProps> = {},
   usability: Partial<interfaces.UsabilityContextProps> = {}
@@ -316,7 +320,7 @@ function renderWithContexts(
   return {
     authValue,
     usabilityValue,
-    ...render(
+    ...await render(
       <AuthenticationContext.Provider value={authValue}>
         <UsabilityContext.Provider value={usabilityValue}>{ui}</UsabilityContext.Provider>
       </AuthenticationContext.Provider>
@@ -325,7 +329,7 @@ function renderWithContexts(
 }
 
 async function renderProfile(auth: Partial<interfaces.AuthenticationContextProps> = {}) {
-  const result = renderWithContexts(<ProfileScreen />, auth);
+  const result = await renderWithContexts(<ProfileScreen />, auth);
   await act(async () => {});
   return result;
 }
@@ -367,7 +371,7 @@ describe("Text scaling", () => {
     mockLocales.current = [{ languageCode: "pt" }];
     await renderProfile();
 
-    for (const node of screen.UNSAFE_getAllByType(Text)) {
+    for (const node of screen.container.queryAll((node) => node.type === "Text")) {
       expect(node.props.allowFontScaling).not.toBe(false);
       expect(node.props.maxFontSizeMultiplier).toBeUndefined();
       expect(StyleSheet.flatten(node.props.style)?.height).toBeUndefined();
@@ -457,7 +461,7 @@ describe("Profile screen", () => {
     mockDeleteAccount.mockResolvedValue(undefined);
     const { authValue } = await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
     expect(screen.getByText("Delete your account?")).toBeTruthy();
     expect(mockDeleteAccount).not.toHaveBeenCalled();
 
@@ -479,7 +483,7 @@ describe("Profile screen", () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const { authValue } = await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
     const buttons = screen.getAllByRole("button", { name: "Delete account" });
     await act(async () => {
       fireEvent.press(buttons[buttons.length - 1]);
@@ -506,8 +510,8 @@ describe("Profile screen", () => {
   it("cancels the deletion from the dialog", async () => {
     await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
-    fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
 
     expect(mockDeleteAccount).not.toHaveBeenCalled();
     expect(screen.queryByText("Delete your account?")).toBeNull();
@@ -519,7 +523,7 @@ describe("Profile screen", () => {
     mockLocales.current = [{ languageCode: "pt" }];
     const { authValue } = await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "Excluir conta" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Excluir conta" }));
     const buttons = screen.getAllByRole("button", { name: "Excluir conta" });
     await act(async () => {
       fireEvent.press(buttons[buttons.length - 1]);
@@ -538,7 +542,7 @@ describe("Profile screen", () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Delete account" }));
     const buttons = screen.getAllByRole("button", { name: "Delete account" });
     await act(async () => {
       fireEvent.press(buttons[buttons.length - 1]);
@@ -555,7 +559,7 @@ describe("Profile screen", () => {
   it("opens questions and answers from the help button", async () => {
     await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "Questions and answers" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Questions and answers" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("assistant");
   });
 
@@ -582,33 +586,33 @@ describe("Profile screen", () => {
   it("goes back to the map under it instead of adding a new map", async () => {
     await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith("/map");
     expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 });
 
 describe("Sign-in screen", () => {
-  it("starts the GitHub sign-in only after the 18+ confirmation", () => {
-    renderWithContexts(<SignInScreen />);
+  it("starts the GitHub sign-in only after the 18+ confirmation", async () => {
+    await renderWithContexts(<SignInScreen />);
 
     const button = screen.getByRole("button", { name: "Continue with GitHub" });
     expect(button.props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(mockSignIn).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
-    fireEvent.press(screen.getByRole("button", { name: "Continue with GitHub" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Continue with GitHub" }));
     expect(mockSignIn).toHaveBeenCalledTimes(1);
   });
 
-  it("sends the code with the 18+ text version after the confirmation", () => {
-    const { authValue, usabilityValue, rerender } = renderWithContexts(<SignInScreen />);
-    fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
+  it("sends the code with the 18+ text version after the confirmation", async () => {
+    const { authValue, usabilityValue, rerender } = await renderWithContexts(<SignInScreen />);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
 
     mockAuthResponse.current = { type: "success", params: { code: "code-1" } };
     // The same tree keeps the screen mounted, so the checkbox state stays.
-    rerender(
+    await rerender(
       <AuthenticationContext.Provider value={authValue}>
         <UsabilityContext.Provider value={usabilityValue}>
           <SignInScreen />
@@ -619,27 +623,27 @@ describe("Sign-in screen", () => {
     expect(authValue.codeExchange).toHaveBeenCalledWith("code-1", "verifier", "2026-12-19");
   });
 
-  it("does not exchange a code without the 18+ confirmation", () => {
+  it("does not exchange a code without the 18+ confirmation", async () => {
     mockAuthResponse.current = { type: "success", params: { code: "code-1" } };
-    const { authValue } = renderWithContexts(<SignInScreen />);
+    const { authValue } = await renderWithContexts(<SignInScreen />);
 
     expect(authValue.codeExchange).not.toHaveBeenCalled();
   });
 
-  it("shows a busy button while the code exchange runs", () => {
+  it("shows a busy button while the code exchange runs", async () => {
     mockLocales.current = [{ languageCode: "pt" }];
-    renderWithContexts(<SignInScreen />, { isAuthenticating: true });
+    await renderWithContexts(<SignInScreen />, { isAuthenticating: true });
 
     const button = screen.getByRole("button", { name: "Entrando com GitHub…" });
     expect(button.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
   });
 
-  it("retries from the error dialog", () => {
-    const { authValue } = renderWithContexts(<SignInScreen />, { showSignInError: true });
-    fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
+  it("retries from the error dialog", async () => {
+    const { authValue } = await renderWithContexts(<SignInScreen />, { showSignInError: true });
+    await fireEvent.press(screen.getByRole("checkbox", { name: "I confirm that I am 18 or older" }));
 
     expect(screen.getByText("Could not sign in")).toBeTruthy();
-    fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
 
     expect(authValue.setShowSignInError).toHaveBeenCalledWith(false);
     expect(mockSignIn).toHaveBeenCalledTimes(1);
@@ -658,12 +662,12 @@ describe("Sign-in screen", () => {
       return { type: "error", error: { code }, params: { error: code, state: "state-1" } };
     }
 
-    function showDialog(
+    async function showDialog(
       rerender: (ui: ReactNode) => void,
       authValue: interfaces.AuthenticationContextProps,
       usabilityValue: interfaces.UsabilityContextProps
     ) {
-      rerender(
+      await rerender(
         <AuthenticationContext.Provider value={{ ...authValue, showSignInError: true }}>
           <UsabilityContext.Provider value={usabilityValue}>
             <SignInScreen />
@@ -672,51 +676,51 @@ describe("Sign-in screen", () => {
       );
     }
 
-    it("shows the GitHub error dialog and logs the error code only", () => {
+    it("shows the GitHub error dialog and logs the error code only", async () => {
       mockAuthResponse.current = githubError("redirect_uri_mismatch");
-      const { authValue, usabilityValue, rerender } = renderWithContexts(<SignInScreen />);
+      const { authValue, usabilityValue, rerender } = await renderWithContexts(<SignInScreen />);
 
       expect(authValue.setShowSignInError).toHaveBeenCalledWith(true);
       expect(log).toHaveBeenCalledWith("The GitHub sign-in returned an error", "redirect_uri_mismatch");
       expect(JSON.stringify(log.mock.calls)).not.toContain("state-1");
       expect(authValue.codeExchange).not.toHaveBeenCalled();
 
-      showDialog(rerender, authValue, usabilityValue);
+      await showDialog(rerender, authValue, usabilityValue);
       expect(screen.getByText("Could not sign in")).toBeTruthy();
       expect(screen.getByText("GitHub did not finish the sign-in. Try again.")).toBeTruthy();
     });
 
-    it("shows nothing when the person cancels on the GitHub page", () => {
+    it("shows nothing when the person cancels on the GitHub page", async () => {
       mockAuthResponse.current = githubError("access_denied");
-      const { authValue } = renderWithContexts(<SignInScreen />);
+      const { authValue } = await renderWithContexts(<SignInScreen />);
 
       expect(authValue.setShowSignInError).not.toHaveBeenCalled();
       expect(log).not.toHaveBeenCalled();
     });
 
-    it("shows the connection text again after the GitHub error dialog closes", () => {
+    it("shows the connection text again after the GitHub error dialog closes", async () => {
       mockAuthResponse.current = githubError("application_suspended");
-      const { authValue, usabilityValue, rerender } = renderWithContexts(<SignInScreen />);
-      showDialog(rerender, authValue, usabilityValue);
+      const { authValue, usabilityValue, rerender } = await renderWithContexts(<SignInScreen />);
+      await showDialog(rerender, authValue, usabilityValue);
 
-      fireEvent.press(screen.getByRole("button", { name: "Close" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Close" }));
       expect(authValue.setShowSignInError).toHaveBeenCalledWith(false);
 
-      showDialog(rerender, authValue, usabilityValue);
+      await showDialog(rerender, authValue, usabilityValue);
       expect(screen.getByText("Check your connection and try again.")).toBeTruthy();
     });
   });
 
-  it("replaces the sign-in with the map after the sign-in", () => {
-    renderWithContexts(<SignInScreen />, { isUserAuthenticated: true });
+  it("replaces the sign-in with the map after the sign-in", async () => {
+    await renderWithContexts(<SignInScreen />, { isUserAuthenticated: true });
 
     expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).toHaveBeenCalledWith("/map");
     expect(mockRouter.navigate).not.toHaveBeenCalled();
   });
 
-  it("does not show the Google button that has no sign-in flow", () => {
-    renderWithContexts(<SignInScreen />);
+  it("does not show the Google button that has no sign-in flow", async () => {
+    await renderWithContexts(<SignInScreen />);
     expect(screen.queryByText(/Google/)).toBeNull();
   });
 });
@@ -724,7 +728,7 @@ describe("Sign-in screen", () => {
 describe("Launch screen", () => {
   it("sends an install without a server session to the sign-in and removes every token", async () => {
     mockGetRefreshToken.mockResolvedValue(null);
-    renderWithContexts(<LaunchScreen />);
+    await renderWithContexts(<LaunchScreen />);
 
     await act(async () => {});
     expect(mockRedirect).toHaveBeenCalledWith("/signin");
@@ -736,7 +740,7 @@ describe("Launch screen", () => {
     mockGetRefreshToken.mockResolvedValue(null);
     let cleared: (value: boolean) => void = () => undefined;
     mockClearSession.mockReturnValue(new Promise<boolean>((r) => (cleared = r)));
-    renderWithContexts(<LaunchScreen />);
+    await renderWithContexts(<LaunchScreen />);
 
     await act(async () => {});
     expect(mockRedirect).not.toHaveBeenCalled();
@@ -746,7 +750,7 @@ describe("Launch screen", () => {
   });
 
   it("keeps a signed-in install on the map", async () => {
-    renderWithContexts(<LaunchScreen />);
+    await renderWithContexts(<LaunchScreen />);
 
     await act(async () => {});
     expect(mockRedirect).toHaveBeenCalledWith("/map");
@@ -794,7 +798,7 @@ async function renderMap(
   usability: Partial<interfaces.UsabilityContextProps> = {}
 ) {
   mockGetLocations.mockResolvedValue({ data: { payload: LOCATIONS } });
-  const result = renderWithContexts(<MapScreen />, {}, usability);
+  const result = await renderWithContexts(<MapScreen />, {}, usability);
   await act(async () => {});
   return result;
 }
@@ -841,17 +845,17 @@ describe("Map screen", () => {
     expect(screen.getByText("Community kitchen")).toBeTruthy();
     expect(screen.getByText("Rua XV, 100")).toBeTruthy();
 
-    fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("Rua XV, 100")).toBeNull();
   });
 
   it("applies the filter choice only on Show on map", async () => {
     const { usabilityValue } = await renderMap({ showFilter: true });
 
-    fireEvent.press(screen.getByRole("checkbox", { name: "Hospital" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Hospital" }));
     expect(usabilityValue.setSelectedFilters).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
     expect(usabilityValue.setSelectedFilters).toHaveBeenCalledWith(["hospital"]);
     expect(usabilityValue.setShowFilter).toHaveBeenCalledWith(false);
   });
@@ -884,7 +888,7 @@ describe("Map screen", () => {
     );
     const { unmount } = await renderMap();
 
-    unmount();
+    await unmount();
     await act(async () => grant({ status: "granted", canAskAgain: true }));
 
     expect(mockRemoveWatcher).toHaveBeenCalledTimes(mockStartWatcher.mock.calls.length);
@@ -897,13 +901,13 @@ describe("Map screen", () => {
     );
     const { unmount } = await renderMap();
 
-    fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
     await act(async () => grant({ status: "granted", canAskAgain: true }));
-    fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
     await act(async () => {});
 
     expect(mockStartWatcher).toHaveBeenCalledTimes(1);
-    unmount();
+    await unmount();
     expect(mockRemoveWatcher).toHaveBeenCalledTimes(1);
   });
 
@@ -934,15 +938,15 @@ describe("Map screen", () => {
       );
       expect(mockSetCameraPosition).not.toHaveBeenCalled();
 
-      act(() => mockMapProps.current.onMapLoaded?.());
+      await act(() => mockMapProps.current.onMapLoaded?.());
       expect(mockSetCameraPosition).toHaveBeenCalledTimes(1);
       expect(mockSetCameraPosition).toHaveBeenCalledWith(
         expect.objectContaining({ coordinates: { latitude: -26.9, longitude: -49.07 }, zoom: 13 })
       );
 
-      fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Center on my location" }));
       expect(mockSetCameraPosition).toHaveBeenCalledTimes(2);
-      act(() => mockMapProps.current.onMapLoaded?.());
+      await act(() => mockMapProps.current.onMapLoaded?.());
       expect(mockSetCameraPosition).toHaveBeenCalledTimes(2);
     } finally {
       os.restore();
@@ -952,7 +956,7 @@ describe("Map screen", () => {
   it("opens the profile from the top bar", async () => {
     await renderMap();
 
-    fireEvent.press(screen.getByRole("button", { name: "Open profile" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Open profile" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("profile");
   });
 });
@@ -1002,7 +1006,7 @@ describe("Profile achievements", () => {
   it("opens the achievements screen from See all", async () => {
     await renderProfile();
 
-    fireEvent.press(screen.getByRole("button", { name: "See all" }));
+    await fireEvent.press(screen.getByRole("button", { name: "See all" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("achievements");
   });
 
@@ -1056,7 +1060,7 @@ describe("Profile achievements", () => {
 });
 
 async function renderAchievements() {
-  const result = renderWithContexts(<AchievementsScreen />);
+  const result = await renderWithContexts(<AchievementsScreen />);
   await act(async () => {});
   return result;
 }
@@ -1205,7 +1209,7 @@ describe("Achievements screen", () => {
   it("goes back from the header", async () => {
     await renderAchievements();
 
-    fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 });
@@ -1222,9 +1226,9 @@ describe("Map events", () => {
 
     expect(mockTrack).toHaveBeenCalledWith({ type: "app_opened" });
     expect(mockTrack).toHaveBeenCalledTimes(1);
-    act(() => onChange("background"));
+    await act(() => onChange("background"));
     expect(mockTrack).toHaveBeenCalledTimes(1);
-    act(() => onChange("active"));
+    await act(() => onChange("active"));
     expect(mockTrack).toHaveBeenCalledTimes(2);
   });
 
@@ -1239,28 +1243,28 @@ describe("Map events", () => {
     await renderMap();
 
     await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
-    fireEvent(screen.getByTestId("location-sheet"), "layout", {
+    await fireEvent(screen.getByTestId("location-sheet"), "layout", {
       nativeEvent: { layout: { height: 240 } },
     });
     expect(toastOffset()).toBe(240);
 
-    fireEvent.press(within(screen.getByTestId("location-sheet")).getByRole("button", { name: "Close" }));
+    await fireEvent.press(within(screen.getByTestId("location-sheet")).getByRole("button", { name: "Close" }));
     expect(toastOffset()).toBe(0);
 
     await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
     expect(toastOffset()).toBe(240);
-    act(() => mockFocus.blur());
+    await act(() => mockFocus.blur());
     expect(toastOffset()).toBe(0);
   });
 
   it("reports a filter use only when a type is selected", async () => {
     await renderMap({ showFilter: true });
 
-    fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
     expect(mockTrack).not.toHaveBeenCalledWith({ type: "filter_used" });
 
-    fireEvent.press(screen.getByRole("checkbox", { name: "Shelter" }));
-    fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Shelter" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Show on map" }));
     expect(mockTrack).toHaveBeenCalledWith({ type: "filter_used" });
   });
 });
@@ -1269,12 +1273,12 @@ describe("Achievement toast", () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it("shows the ADR-002 copy and the points, then leaves after 6 s", () => {
+  it("shows the ADR-002 copy and the points, then leaves after 6 s", async () => {
     mockLocales.current = [{ languageCode: "pt" }];
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
-    render(<AchievementToastHost />);
+    await render(<AchievementToastHost />);
 
-    act(() => unlock([{ id: "guide", points: 10, public: true }]));
+    await act(() => unlock([{ id: "guide", points: 10, public: true }]));
 
     expect(screen.getByText("Conquista desbloqueada")).toBeTruthy();
     expect(screen.getByText("Guia: você usou o filtro do mapa")).toBeTruthy();
@@ -1283,29 +1287,29 @@ describe("Achievement toast", () => {
       "Conquista desbloqueada. Guia: você usou o filtro do mapa. +10 pontos"
     );
 
-    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1));
+    await act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1));
     expect(screen.getByTestId("achievement-toast")).toBeTruthy();
-    act(() => jest.advanceTimersByTime(1));
+    await act(() => jest.advanceTimersByTime(1));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 
-  it("sits 16 above the place sheet while the map shows it", () => {
-    render(<AchievementToastHost />);
-    act(() => unlock([{ id: "guide", points: 10, public: true }]));
+  it("sits 16 above the place sheet while the map shows it", async () => {
+    await render(<AchievementToastHost />);
+    await act(() => unlock([{ id: "guide", points: 10, public: true }]));
     const bottom = () =>
       StyleSheet.flatten(screen.getByTestId("achievement-toast-layer").props.style).bottom;
 
     expect(bottom()).toBe(16 + 16);
-    act(() => setToastOffset(240));
+    await act(() => setToastOffset(240));
     expect(bottom()).toBe(240 + 16);
-    act(() => setToastOffset(0));
+    await act(() => setToastOffset(0));
     expect(bottom()).toBe(16 + 16);
   });
 
-  it("sits at the bottom and takes at most 70% of the screen width", () => {
-    render(<AchievementToastHost />);
+  it("sits at the bottom and takes at most 70% of the screen width", async () => {
+    await render(<AchievementToastHost />);
 
-    act(() => unlock([{ id: "guide", points: 10, public: true }]));
+    await act(() => unlock([{ id: "guide", points: 10, public: true }]));
 
     const layer = StyleSheet.flatten(screen.getByTestId("achievement-toast-layer").props.style);
     expect(layer.top).toBeUndefined();
@@ -1315,12 +1319,12 @@ describe("Achievement toast", () => {
     expect(toast.width).toBeUndefined();
   });
 
-  it("shows and speaks a private unlock with no name, no action and no points", () => {
+  it("shows and speaks a private unlock with no name, no action and no points", async () => {
     mockLocales.current = [{ languageCode: "pt" }];
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
-    render(<AchievementToastHost />);
+    await render(<AchievementToastHost />);
 
-    act(() => unlock([{ id: "first_aid", points: 0, public: false }]));
+    await act(() => unlock([{ id: "first_aid", points: 0, public: false }]));
 
     const toast = screen.getByTestId("achievement-toast");
     expect(within(toast).getByText("Conquista desbloqueada")).toBeTruthy();
@@ -1331,10 +1335,10 @@ describe("Achievement toast", () => {
     expect(screen.queryByText(/Primeiro socorro|hospital|pontos/)).toBeNull();
   });
 
-  it("shows 2 unlocks one after the other", () => {
-    render(<AchievementToastHost />);
+  it("shows 2 unlocks one after the other", async () => {
+    await render(<AchievementToastHost />);
 
-    act(() =>
+    await act(() =>
       unlock([
         { id: "welcome", points: 10, public: true },
         { id: "regular", points: 10, public: true },
@@ -1342,33 +1346,33 @@ describe("Achievement toast", () => {
     );
 
     expect(screen.getByText("Welcome: you signed in and opened the map")).toBeTruthy();
-    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
+    await act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
     expect(screen.getByText("Regular: 3 days of app use")).toBeTruthy();
-    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
+    await act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 
-  it("closes on a tap and shows the next unlock for its full time", () => {
-    render(<AchievementToastHost />);
+  it("closes on a tap and shows the next unlock for its full time", async () => {
+    await render(<AchievementToastHost />);
 
-    act(() =>
+    await act(() =>
       unlock([
         { id: "welcome", points: 10, public: true },
         { id: "guide", points: 10, public: true },
       ])
     );
-    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1000));
-    fireEvent.press(screen.getByTestId("achievement-toast"));
+    await act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1000));
+    await fireEvent.press(screen.getByTestId("achievement-toast"));
 
     expect(screen.getByText("Guide: you used the map filter")).toBeTruthy();
-    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1));
+    await act(() => jest.advanceTimersByTime(TOAST_DURATION_MS - 1));
     expect(screen.getByText("Guide: you used the map filter")).toBeTruthy();
   });
 
-  it("removes a private toast when the session ends", () => {
-    render(<AchievementToastHost />);
+  it("removes a private toast when the session ends", async () => {
+    await render(<AchievementToastHost />);
 
-    act(() =>
+    await act(() =>
       unlock([
         { id: "first_aid", points: 0, public: false },
         { id: "shelter_builder", points: 0, public: false },
@@ -1376,22 +1380,22 @@ describe("Achievement toast", () => {
     );
     expect(screen.getByTestId("achievement-toast")).toBeTruthy();
 
-    act(() => mockResetListeners.forEach((listener) => listener()));
+    await act(() => mockResetListeners.forEach((listener) => listener()));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
-    act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
+    await act(() => jest.advanceTimersByTime(TOAST_DURATION_MS));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 
-  it("ignores an id that this app version does not know", () => {
-    render(<AchievementToastHost />);
+  it("ignores an id that this app version does not know", async () => {
+    await render(<AchievementToastHost />);
 
-    act(() => unlock([{ id: "night_owl", points: 10, public: true }]));
+    await act(() => unlock([{ id: "night_owl", points: 10, public: true }]));
     expect(screen.queryByTestId("achievement-toast")).toBeNull();
   });
 });
 
 async function renderRanking() {
-  const result = renderWithContexts(<RankingScreen />);
+  const result = await renderWithContexts(<RankingScreen />);
   await act(async () => {});
   return result;
 }
@@ -1549,7 +1553,7 @@ describe("Ranking screen", () => {
     expect(within(nicknameSheet).getByText("Escolha um apelido")).toBeTruthy();
     expect(within(nicknameSheet).getByText("O apelido aparece no ranking no lugar do seu nome.")).toBeTruthy();
 
-    fireEvent.changeText(screen.getByTestId("nickname-input"), "  ana.lima ");
+    await fireEvent.changeText(screen.getByTestId("nickname-input"), "  ana.lima ");
     await press(screen.getByRole("button", { name: "Salvar" }));
 
     expect(mockPutNickname).toHaveBeenCalledWith("ana.lima");
@@ -1615,7 +1619,7 @@ describe("Ranking screen", () => {
     await renderRanking();
     await press(screen.getByRole("button", { name: "Join" }));
 
-    fireEvent.changeText(screen.getByTestId("nickname-input"), "ana.lima");
+    await fireEvent.changeText(screen.getByTestId("nickname-input"), "ana.lima");
     await press(screen.getByRole("button", { name: "Save" }));
 
     expect(within(screen.getByTestId("ranking-nickname")).getByText(message)).toBeTruthy();
@@ -1642,7 +1646,7 @@ describe("Ranking screen", () => {
     await press(screen.getByRole("button", { name: "Change nickname" }));
 
     expect(screen.getByTestId("nickname-input").props.value).toBe("ana.lima");
-    fireEvent.changeText(screen.getByTestId("nickname-input"), "ana.l");
+    await fireEvent.changeText(screen.getByTestId("nickname-input"), "ana.l");
     await press(screen.getByRole("button", { name: "Save" }));
 
     expect(mockPutNickname).toHaveBeenCalledWith("ana.l");
@@ -1778,7 +1782,7 @@ describe("Ranking screen", () => {
     mockLocales.current = [{ languageCode: "pt" }];
     await renderRanking();
 
-    for (const node of screen.UNSAFE_getAllByType(Text)) {
+    for (const node of screen.container.queryAll((node) => node.type === "Text")) {
       expect(node.props.allowFontScaling).not.toBe(false);
       expect(node.props.maxFontSizeMultiplier).toBeUndefined();
     }
@@ -1807,7 +1811,7 @@ describe("Profile ranking", () => {
 
     expect(screen.getByText("You are not in the ranking")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Leave the ranking" })).toBeNull();
-    fireEvent.press(screen.getByRole("button", { name: "See ranking" }));
+    await fireEvent.press(screen.getByRole("button", { name: "See ranking" }));
     expect(mockRouter.navigate).toHaveBeenCalledWith("ranking");
   });
 
@@ -1864,7 +1868,7 @@ describe("Legal links", () => {
     await renderProfile();
 
     const texts = screen
-      .UNSAFE_getAllByType(Text)
+      .container.queryAll((node) => node.type === "Text")
       .map((node) => node.props.children)
       .filter((text) => text === "Terms of Use" || text === "Sign out");
     expect(texts).toEqual(["Terms of Use", "Sign out"]);
@@ -1882,7 +1886,7 @@ describe("Legal links", () => {
   });
 
   it("links the terms and the privacy policy under the GitHub button", async () => {
-    renderWithContexts(<SignInScreen />);
+    await renderWithContexts(<SignInScreen />);
 
     const line = screen.getByTestId("sign-in-legal");
     expect(screen.getByText("By signing in, you accept the Terms of Use and the Privacy Policy.")).toBe(line);
