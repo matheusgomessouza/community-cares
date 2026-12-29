@@ -12,7 +12,7 @@ function spyOnLoop() {
   return { loop, pulse };
 }
 
-function renderSkeleton() {
+async function renderSkeleton() {
   return render(
     <Skeleton testID="skeleton" label="Loading achievements…">
       <SkeletonBox width={56} height={12} />
@@ -25,31 +25,31 @@ afterEach(() => {
   mockReduceMotion.current = false;
 });
 
-it("reads as 1 busy progress bar with the label", () => {
+it("reads as 1 busy progress bar with the label", async () => {
   spyOnLoop();
-  renderSkeleton();
+  await renderSkeleton();
 
   const skeleton = screen.getByRole("progressbar", { name: "Loading achievements…" });
   expect(skeleton.props.accessibilityState).toEqual({ busy: true });
 });
 
-it("pulses until the skeleton leaves the screen", () => {
+it("pulses until the skeleton leaves the screen", async () => {
   const { loop, pulse } = spyOnLoop();
-  const { unmount } = renderSkeleton();
+  const { unmount } = await renderSkeleton();
 
   expect(loop).toHaveBeenCalledTimes(1);
   expect(pulse.start).toHaveBeenCalledTimes(1);
   expect(pulse.stop).not.toHaveBeenCalled();
 
-  unmount();
+  await unmount();
 
   expect(pulse.stop).toHaveBeenCalledTimes(1);
 });
 
-it("does not pulse when the system reduces motion", () => {
+it("does not pulse when the system reduces motion", async () => {
   mockReduceMotion.current = true;
   const { loop } = spyOnLoop();
-  renderSkeleton();
+  await renderSkeleton();
 
   expect(loop).not.toHaveBeenCalled();
   expect(StyleSheet.flatten(screen.getByTestId("skeleton").props.style).opacity).toBe(1);

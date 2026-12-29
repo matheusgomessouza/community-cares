@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "baseUrl": "./src/",
     "strict": true,
     "noImplicitAny": true,
     "noUnusedLocals": true,
@@ -10,14 +9,14 @@
     "module": "node16",
     "moduleResolution": "node16",
     "paths": {
-      "@components/*": ["components/*"],
-      "@services/*": ["services/*"],
-      "@contexts/*": ["contexts/*"],
-      "@hooks/*": ["hooks/*"],
-      "@interfaces/*": ["interfaces/*"],
-      "@theme/*": ["theme/*"],
-      "@i18n/*": ["i18n/*"],
-      "@constants/*": ["constants/*"]
+      "@components/*": ["./src/components/*"],
+      "@services/*": ["./src/services/*"],
+      "@contexts/*": ["./src/contexts/*"],
+      "@hooks/*": ["./src/hooks/*"],
+      "@interfaces/*": ["./src/interfaces/*"],
+      "@theme/*": ["./src/theme/*"],
+      "@i18n/*": ["./src/i18n/*"],
+      "@constants/*": ["./src/constants/*"]
     }
   },
   "extends": "@tsconfig/react-native/tsconfig.json"

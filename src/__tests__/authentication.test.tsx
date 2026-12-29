@@ -62,7 +62,7 @@ beforeEach(() => {
 });
 
 it("removes the old session before it writes the new tokens", async () => {
-  render(
+  await render(
     <AuthenticationProvider>
       <Probe />
     </AuthenticationProvider>
@@ -79,7 +79,7 @@ it("removes the old session before it writes the new tokens", async () => {
 
 it("writes no new token when the old session stays on the device", async () => {
   mockClearSession.mockResolvedValue(false);
-  render(
+  await render(
     <AuthenticationProvider>
       <Probe />
     </AuthenticationProvider>
@@ -94,28 +94,28 @@ it("writes no new token when the old session stays on the device", async () => {
 });
 
 it("forgets the profile of the previous account when the session changes", async () => {
-  render(
+  await render(
     <AuthenticationProvider>
       <Probe />
     </AuthenticationProvider>
   );
-  act(() => context.setProfileInfo({ login: "first-account" } as never));
+  await act(() => context.setProfileInfo({ login: "first-account" } as never));
   expect(screen.getByText(/first-account/)).toBeTruthy();
 
-  act(() => {
+  await act(() => {
     for (const listener of mockSessionListeners) listener();
   });
 
   expect(screen.queryByText(/first-account/)).toBeNull();
 });
 
-it("stops listening when the provider unmounts", () => {
-  const view = render(
+it("stops listening when the provider unmounts", async () => {
+  const view = await render(
     <AuthenticationProvider>
       <Probe />
     </AuthenticationProvider>
   );
   expect(mockSessionListeners.size).toBe(1);
-  view.unmount();
+  await view.unmount();
   expect(mockSessionListeners.size).toBe(0);
 });
