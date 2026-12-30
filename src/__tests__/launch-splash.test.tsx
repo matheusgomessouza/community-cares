@@ -103,6 +103,19 @@ describe("LaunchSplash", () => {
     expect(screen.getByText("Loading…")).toBeTruthy();
   });
 
+  it("covers the whole screen above the app", async () => {
+    fakeAnimations();
+    await renderSplash(false);
+
+    expect(StyleSheet.flatten(screen.getByTestId("launch-splash").props.style)).toMatchObject({
+      position: "absolute",
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    });
+  });
+
   it("uses the orange screen and the light tile in light mode", async () => {
     fakeAnimations();
     await renderSplash(false);
