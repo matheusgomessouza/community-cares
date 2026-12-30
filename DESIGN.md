@@ -259,6 +259,9 @@ The app opens in 3 steps:
 - Design width 360. Layouts stretch from 320 to 480 wide; content never
   overflows horizontally.
 - Respect safe areas (status bar, gesture bar, notches).
+- The app has only a light theme, also when the phone is in dark mode. The
+  status bar icons are dark on every screen. Only the launch screen has its
+  own dark variant and light status bar icons.
 - Sheets never cover more than 90 % of the screen height and scroll inside.
 
 ## Out of scope for this file
