@@ -139,3 +139,19 @@ describe("native splash", () => {
     expect(topLeftHex(image)).toBe(background);
   });
 });
+
+describe("release build", () => {
+  // react-native-maps brings WorkManager, and WorkManager opens its Room
+  // database at launch. Room creates WorkDatabase_Impl by reflection. The R8
+  // optimizer of AGP 9 removed that constructor, and the release app stopped
+  // before the first screen.
+  it("keeps the constructor of every Room database for R8", () => {
+    const buildProperties = plugins.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === "expo-build-properties"
+    )?.[1] as { android?: { extraProguardRules?: string } } | undefined;
+    const rules = buildProperties?.android?.extraProguardRules?.split("\n") ?? [];
+
+    expect(rules).toContain("-keep class * extends androidx.room.RoomDatabase { <init>(); }");
+    expect(rules).toContain("-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }");
+  });
+});
