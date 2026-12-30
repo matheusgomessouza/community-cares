@@ -11,4 +11,12 @@ const envSchema = z.object({
   EXPO_PUBLIC_ASSISTANT_ENABLED: z.string().optional(),
 });
 
-export const env = envSchema.parse(process.env);
+// Expo writes an EXPO_PUBLIC_ value into a release bundle only where the code
+// reads it as process.env.NAME. A release bundle gets an empty process.env
+// object, so parse(process.env) would stop the app at launch.
+export const env = envSchema.parse({
+  EXPO_PUBLIC_CLIENT_ID: process.env.EXPO_PUBLIC_CLIENT_ID,
+  EXPO_PUBLIC_GOOGLE_API_KEY: process.env.EXPO_PUBLIC_GOOGLE_API_KEY,
+  EXPO_PUBLIC_API: process.env.EXPO_PUBLIC_API,
+  EXPO_PUBLIC_ASSISTANT_ENABLED: process.env.EXPO_PUBLIC_ASSISTANT_ENABLED,
+});
