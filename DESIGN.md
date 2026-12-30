@@ -142,14 +142,16 @@ The app opens in 3 steps:
    the window, 104 dp wide, on `brand.500`, or on `surface.inverse` when the
    phone is in dark mode. It stays until the fonts load.
 2. The launch screen (`LaunchSplash`) is a layer above the app. It shows the
-   same tile at the same place, so the mark does not move. The wordmark
+   same tile at the same place, so the mark does not move. The native splash
+   leaves with no fade, and the texts of the launch screen fade in over
+   `motion.base`. The wordmark
    (Shrikhand 30, line height 40) is 24 below the tile, and the tagline (14)
    is 24 below the wordmark. At the bottom, 40 above the safe area: the
    `loader` icon 22, "Carregando…" 13/600 and "Blumenau, Santa Catarina" 12,
    with gaps of 12.
-3. The launch screen leaves when the first route is ready and 600 ms have
-   passed, or at 2 s. It fades out in `motion.base`. The route mounts under it
-   and loads in that time.
+3. The launch screen leaves when the first route is ready and its texts have
+   been fully on screen for 600 ms, or at 2 s. It fades out in `motion.base`.
+   The route mounts under it and loads in that time.
 
 | Part | Light | Dark |
 |---|---|---|
@@ -161,8 +163,8 @@ The app opens in 3 steps:
 - White on `brand.500` is 2.68:1. For this reason the launch screen holds no
   text that the person must read: only the brand, the loading state and the
   place. The next screen holds every text that the person needs.
-- With "reduce motion", the loader does not spin and the screen leaves with no
-  fade.
+- With "reduce motion", the texts show at once, the loader does not spin and
+  the screen leaves with no fade.
 - Screen readers read 1 element: role progress bar, state busy, label
   "Carregando Community Cares" ("Loading Community Cares" in English).
 - The app under the launch screen is hidden from screen readers until the

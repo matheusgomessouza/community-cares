@@ -5,11 +5,12 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { LAUNCH_MIN_MS } from "@components/LaunchSplash";
 
 const mockFonts = { current: [true, null] as [boolean, Error | null] };
-const mockSplash = { preventAutoHideAsync: jest.fn(), hide: jest.fn() };
+const mockSplash = { preventAutoHideAsync: jest.fn(), hide: jest.fn(), setOptions: jest.fn() };
 
 jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: () => mockSplash.preventAutoHideAsync(),
   hide: () => mockSplash.hide(),
+  setOptions: (options: unknown) => mockSplash.setOptions(options),
 }));
 jest.mock("@expo-google-fonts/shrikhand", () => ({
   Shrikhand_400Regular: 1,
@@ -59,6 +60,7 @@ jest.mock("react-native-safe-area-context", () => ({
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const App = require("../app/_layout").default;
 const preventedAtImport = mockSplash.preventAutoHideAsync.mock.calls.length;
+const optionsAtImport = [...mockSplash.setOptions.mock.calls];
 
 const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 780 } } };
 
@@ -76,6 +78,10 @@ afterEach(() => {
 
 it("keeps the native splash from the first import", () => {
   expect(preventedAtImport).toBe(1);
+});
+
+it("removes the native splash with no fade, so the launch texts get the full minimum", () => {
+  expect(optionsAtImport).toEqual([[{ duration: 0, fade: false }]]);
 });
 
 it("draws nothing and keeps the native splash while the fonts load", async () => {

@@ -17,8 +17,8 @@ import { LogoMark } from "@components/ui/LogoMark";
 import { useI18n } from "@i18n/index";
 import { brand, color, font, fontSize, motion, neutral, space } from "@theme/tokens";
 
-// C14 limits the screen to 2 s. The minimum stops it from flashing on a fast
-// phone; the first route mounts under it and loads in that time.
+// C14 limits the screen to 2 s. The minimum keeps the texts on screen on a
+// fast phone; the first route mounts under it and loads in that time.
 export const LAUNCH_MIN_MS = 600;
 export const LAUNCH_MAX_MS = 2000;
 const SPIN_MS = 1200;
@@ -37,20 +37,41 @@ export function LaunchSplash({ ready, onHidden, onLayout }: LaunchSplashProps) {
   const dark = useColorScheme() === "dark";
   const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const [textsShown, setTextsShown] = useState(false);
   const [minPassed, setMinPassed] = useState(false);
   const [maxPassed, setMaxPassed] = useState(false);
   const opacity = useRef(new Animated.Value(1)).current;
+  const textOpacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   const spin = useRef(new Animated.Value(0)).current;
   const leaving = (ready && minPassed) || maxPassed;
 
   useEffect(() => {
-    const min = setTimeout(() => setMinPassed(true), LAUNCH_MIN_MS);
     const max = setTimeout(() => setMaxPassed(true), LAUNCH_MAX_MS);
-    return () => {
-      clearTimeout(min);
-      clearTimeout(max);
-    };
+    return () => clearTimeout(max);
   }, []);
+
+  // The fade runs on the UI thread, so it ends only after the screen has
+  // really drawn, even when the first route (the map) keeps that thread busy.
+  useEffect(() => {
+    if (reduceMotion) {
+      setTextsShown(true);
+      return;
+    }
+    const fadeIn = Animated.timing(textOpacity, {
+      toValue: 1,
+      duration: motion.base,
+      easing: Easing.bezier(0.2, 0, 0, 1),
+      useNativeDriver: true,
+    });
+    fadeIn.start(() => setTextsShown(true));
+    return () => fadeIn.stop();
+  }, [reduceMotion, textOpacity]);
+
+  useEffect(() => {
+    if (!textsShown) return;
+    const min = setTimeout(() => setMinPassed(true), LAUNCH_MIN_MS);
+    return () => clearTimeout(min);
+  }, [textsShown]);
 
   useEffect(() => {
     if (reduceMotion || leaving) return;
@@ -109,17 +130,20 @@ export function LaunchSplash({ ready, onHidden, onLayout }: LaunchSplashProps) {
           background={dark ? brand[500] : color.overlay.launchTile}
         />
       </View>
-      <View style={styles.texts}>
+      <Animated.View testID="launch-texts" style={[styles.texts, { opacity: textOpacity }]}>
         <Text style={[styles.wordmark, { color: ink }]}>Community Cares</Text>
         <Text style={[styles.tagline, { color: soft }]}>{t("launch.tagline")}</Text>
-      </View>
-      <View style={[styles.bottom, { bottom: insets.bottom + space[10] }]}>
+      </Animated.View>
+      <Animated.View
+        testID="launch-status"
+        style={[styles.bottom, { bottom: insets.bottom + space[10], opacity: textOpacity }]}
+      >
         <Animated.View style={{ transform: [{ rotate }] }}>
           <Loader size={22} color={soft} />
         </Animated.View>
         <Text style={[styles.loading, { color: soft }]}>{t("launch.loading")}</Text>
         <Text style={[styles.footer, { color: soft }]}>{t("launch.footer")}</Text>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
