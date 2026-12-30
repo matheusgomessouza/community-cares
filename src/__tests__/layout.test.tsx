@@ -54,6 +54,13 @@ jest.mock("expo-localization", () => ({ useLocales: () => [{ languageCode: "pt" 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }),
 }));
+jest.mock("expo-status-bar", () => {
+  const { createElement } = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  return {
+    StatusBar: ({ style }: { style?: string }) => createElement(View, { testID: `status-bar-${style ?? "auto"}` }),
+  };
+});
 
 // _layout calls preventAutoHideAsync when it loads. A static import is hoisted
 // above mockSplash and would call it before the mock exists.
@@ -107,6 +114,18 @@ it("shows the launch screen even when a font fails to load", async () => {
   await render(<App />);
 
   expect(screen.getByTestId("launch-splash")).toBeTruthy();
+});
+
+it("draws dark status bar icons on the light app after the launch screen", async () => {
+  await render(<App />);
+  expect(screen.getByTestId("status-bar-light")).toBeTruthy();
+  await fireEvent.press(screen.getByText("Route ready", { includeHiddenElements: true }));
+
+  await act(async () => {
+    jest.advanceTimersByTime(LAUNCH_MIN_MS);
+  });
+  expect(screen.queryByTestId("status-bar-light")).toBeNull();
+  expect(screen.getByTestId("status-bar-dark")).toBeTruthy();
 });
 
 it("hides the route from screen readers until the launch screen leaves", async () => {

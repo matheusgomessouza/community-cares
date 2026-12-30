@@ -48,7 +48,9 @@ export default function App() {
     <LaunchContext.Provider value={launch}>
       <AuthenticationProvider>
         <UsabilityProvider>
-          <StatusBar />
+          {/* The app has only a light theme. With "auto", a phone in dark mode
+              draws white icons on the light screens. */}
+          <StatusBar style="dark" />
           {/* Only the launch screen is open to screen readers while it shows:
               the first route draws under it, and TalkBack would focus it first. */}
           <View
