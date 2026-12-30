@@ -7,6 +7,11 @@ export const ptBR: Record<MessageKey, string> = {
   "common.cancel": "Cancelar",
   "common.retry": "Tentar de novo",
 
+  "launch.label": "Carregando Community Cares",
+  "launch.tagline": "Construindo comunidades que acolhem.",
+  "launch.loading": "Carregando…",
+  "launch.footer": "Blumenau, Santa Catarina",
+
   "signIn.headline": "Comida perto de você, sem custo.",
   "signIn.body":
     "Veja no mapa as cozinhas, os abrigos e os hospitais que servem comida em Blumenau.",

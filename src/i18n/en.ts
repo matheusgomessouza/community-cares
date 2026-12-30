@@ -5,6 +5,11 @@ export const en = {
   "common.cancel": "Cancel",
   "common.retry": "Try again",
 
+  "launch.label": "Loading Community Cares",
+  "launch.tagline": "Building communities that care.",
+  "launch.loading": "Loading…",
+  "launch.footer": "Blumenau, Santa Catarina",
+
   "signIn.headline": "Food near you, free of charge.",
   "signIn.body":
     "See on the map the kitchens, shelters and hospitals that serve food in Blumenau.",
