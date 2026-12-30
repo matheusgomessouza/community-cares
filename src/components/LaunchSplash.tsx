@@ -149,8 +149,10 @@ export function LaunchSplash({ ready, onHidden, onLayout }: LaunchSplashProps) {
 }
 
 const styles = StyleSheet.create({
+  // React Native 0.88 removed absoluteFillObject. Its spread gave {}, so the
+  // screen lost its absolute position and fell to 0 px below the app.
   root: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   tile: {
     position: "absolute",
