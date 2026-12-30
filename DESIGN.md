@@ -123,10 +123,14 @@ The image files come from the same paths:
 
 | File | Content |
 |---|---|
-| `assets/icon.png` | 1024 px, no alpha. The C13 288 tile fills the square; the store and the phone cut the corners. |
-| `assets/adaptive-icon.png` | 1024 px Android foreground, transparent. The mark has the scale of `icon.png` inside the 72 dp visible area. |
+| `assets/icon.png` | 1024 px, no alpha, `brand.500` fill. The white art is 60 % of the icon width; the store and the phone cut the corners. |
+| `assets/adaptive-icon.png` | 1024 px Android foreground, transparent. The art is 60 % of the 72 dp visible area and stays inside the 66 dp safe zone. |
 | `assets/splash-logo.png` | 520 px, opaque: the 104 tile, radius 30, `overlay.launchTile` on `brand.500`, white mark. |
 | `assets/splash-logo-dark.png` | 520 px, opaque: the 104 tile in `brand.500` on `surface.inverse`, white mark. |
+
+The app icon does not use the C13 scale. In C13 the art is 38 % of the icon
+width, and it reads small in the phone launcher. The art in the app icon is
+1.55 times larger. The splash tile and the in-app logo keep the C13 scale.
 
 The 2 splash images are opaque, and their corners have the splash color. The
 `expo-splash-screen` plugin darkens pixels that are part transparent when it
