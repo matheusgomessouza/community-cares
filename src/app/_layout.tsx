@@ -19,6 +19,10 @@ import { LaunchSplash } from "@components/LaunchSplash";
 // The native splash stays until the fonts load, so the launch screen never
 // draws its wordmark in a fallback font.
 SplashScreen.preventAutoHideAsync();
+// The native splash leaves at once: LaunchSplash draws the same tile at the
+// same place and fades its texts in. The default 400 ms native fade covered
+// most of the 600 ms minimum, so the texts only flashed.
+SplashScreen.setOptions({ duration: 0, fade: false });
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({

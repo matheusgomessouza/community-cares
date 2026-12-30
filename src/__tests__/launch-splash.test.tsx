@@ -22,15 +22,20 @@ jest.mock("react-native-safe-area-context", () => ({
 
 type Done = (result: { finished: boolean }) => void;
 
-// The real animations need native frames. The fakes record each animation and
-// let a test finish the fade when it wants.
+type Fake = { config: Animated.TimingAnimationConfig; finish: () => void };
+
+// The real animations need native frames. The fakes record each fade and let
+// a test finish it when it wants. The spin has its own duration.
 function fakeAnimations() {
-  const fades: { config: Animated.TimingAnimationConfig; finish: () => void }[] = [];
+  const fades: Fake[] = [];
+  const fadeIns: Fake[] = [];
   const spin = { start: jest.fn(), stop: jest.fn(), reset: jest.fn() };
   const loop = jest.spyOn(Animated, "loop").mockReturnValue(spin);
   const timing = jest.spyOn(Animated, "timing").mockImplementation((_value, config) => {
     let done: Done = () => undefined;
-    if (config.toValue === 0) fades.push({ config, finish: () => done({ finished: true }) });
+    const fake = { config, finish: () => done({ finished: true }) };
+    if (config.toValue === 0) fades.push(fake);
+    if (config.toValue === 1 && config.duration === motion.base) fadeIns.push(fake);
     return {
       start: (callback?: Done) => {
         if (callback) done = callback;
@@ -39,8 +44,10 @@ function fakeAnimations() {
       reset: jest.fn(),
     };
   });
-  return { fades, loop, timing, spin };
+  return { fades, fadeIns, loop, timing, spin };
 }
+
+const opacityOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).opacity;
 
 async function renderSplash(ready: boolean) {
   const onHidden = jest.fn();
@@ -117,10 +124,26 @@ describe("LaunchSplash", () => {
     expect(StyleSheet.flatten(screen.getByTestId("logo-mark").props.style).backgroundColor).toBe(brand[500]);
   });
 
-  it("stays the minimum time when the route is ready at once, then fades out", async () => {
-    const { fades } = fakeAnimations();
+  it("fades the texts in over the tile, which shows at once", async () => {
+    const { fadeIns } = fakeAnimations();
+    await renderSplash(false);
+
+    expect(fadeIns).toHaveLength(1);
+    expect(fadeIns[0].config).toMatchObject({ toValue: 1, duration: motion.base });
+    expect(opacityOf("launch-texts")).toBe(0);
+    expect(opacityOf("launch-status")).toBe(0);
+    expect(opacityOf("launch-splash")).toBe(1);
+    expect(opacityOf("logo-mark")).toBeUndefined();
+  });
+
+  it("starts the minimum time only when the texts are on screen", async () => {
+    const { fades, fadeIns } = fakeAnimations();
     const { onHidden } = await renderSplash(true);
 
+    await wait(LAUNCH_MIN_MS + 300);
+    expect(fades).toHaveLength(0);
+
+    await act(async () => fadeIns[0].finish());
     await wait(LAUNCH_MIN_MS - 1);
     expect(fades).toHaveLength(0);
 
@@ -131,6 +154,17 @@ describe("LaunchSplash", () => {
 
     await act(async () => fades[0].finish());
     expect(onHidden).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves at the 2 s limit even when the texts never finish the fade", async () => {
+    const { fades } = fakeAnimations();
+    await renderSplash(true);
+
+    await wait(LAUNCH_MAX_MS - 1);
+    expect(fades).toHaveLength(0);
+
+    await wait(1);
+    expect(fades).toHaveLength(1);
   });
 
   it("waits for the route after the minimum time", async () => {
@@ -159,22 +193,28 @@ describe("LaunchSplash", () => {
 
   it("does not spin or fade when the phone asks for reduced motion", async () => {
     mockReduceMotion.current = true;
-    const { fades, loop } = fakeAnimations();
+    const { fades, fadeIns, loop } = fakeAnimations();
     const { onHidden } = await renderSplash(true);
 
-    await wait(LAUNCH_MIN_MS);
+    expect(opacityOf("launch-texts")).toBe(1);
+    await wait(LAUNCH_MIN_MS - 1);
+    expect(onHidden).not.toHaveBeenCalled();
+
+    await wait(1);
     expect(loop).not.toHaveBeenCalled();
+    expect(fadeIns).toHaveLength(0);
     expect(fades).toHaveLength(0);
     expect(onHidden).toHaveBeenCalledTimes(1);
   });
 
   it("spins the loader until the screen starts to leave", async () => {
-    const { loop, spin } = fakeAnimations();
+    const { fadeIns, loop, spin } = fakeAnimations();
     await renderSplash(true);
 
     expect(loop).toHaveBeenCalledTimes(1);
     expect(spin.start).toHaveBeenCalledTimes(1);
 
+    await act(async () => fadeIns[0].finish());
     await wait(LAUNCH_MIN_MS);
     expect(spin.stop).toHaveBeenCalled();
   });
