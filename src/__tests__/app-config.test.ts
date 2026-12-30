@@ -14,18 +14,61 @@ function png(file: string) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), colorType: bytes[25] };
 }
 
-// Every PNG filter leaves the first pixel of the first row unchanged, so the
-// bytes after the filter byte are that pixel.
-function topLeftHex(file: string) {
+// Decodes an 8-bit, non-interlaced RGB or RGBA PNG, the only kind in assets/.
+function pixels(file: string) {
   const bytes = fs.readFileSync(path.join(root, file));
+  const { width, height, colorType } = png(file);
+  expect([bytes[24], bytes[28]]).toEqual([8, 0]);
+  const channels = colorType === 6 ? 4 : 3;
   const data: Buffer[] = [];
   for (let at = 8; at < bytes.length; at += 12 + bytes.readUInt32BE(at)) {
     if (bytes.subarray(at + 4, at + 8).toString("ascii") === "IDAT") {
       data.push(bytes.subarray(at + 8, at + 8 + bytes.readUInt32BE(at)));
     }
   }
-  const pixel = zlib.inflateSync(Buffer.concat(data)).subarray(1, 4);
-  return `#${pixel.toString("hex").toUpperCase()}`;
+  const raw = zlib.inflateSync(Buffer.concat(data));
+  const stride = width * channels;
+  const out = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const v = raw[y * (stride + 1) + 1 + x];
+      const a = x >= channels ? out[y * stride + x - channels] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y > 0 ? out[(y - 1) * stride + x - channels] : 0;
+      const p = a + b - c;
+      const paeth =
+        Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c)
+          ? a
+          : Math.abs(p - b) <= Math.abs(p - c)
+            ? b
+            : c;
+      const predictor = [0, a, b, (a + b) >> 1, paeth][filter];
+      out[y * stride + x] = (v + predictor) & 0xff;
+    }
+  }
+  const at = (x: number, y: number) =>
+    out.subarray((y * width + x) * channels, (y * width + x + 1) * channels);
+  return { width, height, at };
+}
+
+function topLeftHex(file: string) {
+  return `#${Buffer.from(pixels(file).at(0, 0).subarray(0, 3)).toString("hex").toUpperCase()}`;
+}
+
+function artBox(file: string, isArt: (pixel: Buffer) => boolean) {
+  const image = pixels(file);
+  const box = { left: image.width, top: image.height, right: -1, bottom: -1 };
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      if (!isArt(image.at(x, y))) continue;
+      box.left = Math.min(box.left, x);
+      box.right = Math.max(box.right, x);
+      box.top = Math.min(box.top, y);
+      box.bottom = Math.max(box.bottom, y);
+    }
+  }
+  return { ...box, width: box.right - box.left + 1, size: image.width };
 }
 
 const plugins: (string | [string, unknown])[] = appJson.expo.plugins;
@@ -48,6 +91,28 @@ describe("app icon", () => {
     const { foregroundImage, backgroundColor } = appJson.expo.android.adaptiveIcon;
     expect(png(foregroundImage)).toEqual({ width: 1024, height: 1024, colorType: 6 });
     expect(backgroundColor).toBe(brand[500]);
+  });
+
+  // At the C13 scale the art filled 38 % of the icon and read small in the
+  // launcher. The owner chose 60 % on 2026-12-30.
+  it("fills 60 % of the store icon with the white art", () => {
+    const art = artBox(appJson.expo.icon, ([r, g, b]) => r > 240 && g > 240 && b > 240);
+    expect(art.width / art.size).toBeGreaterThan(0.57);
+    expect(art.width / art.size).toBeLessThan(0.63);
+  });
+
+  // Android shows 72 dp of the 108 dp layer and keeps only the 66 dp circle
+  // in the center safe on every mask shape.
+  it("fills 60 % of the visible Android icon and stays in the safe zone", () => {
+    const art = artBox(appJson.expo.android.adaptiveIcon.foregroundImage, (pixel) => pixel[3] > 0);
+    const dp = art.size / 108;
+    expect(art.width / (72 * dp)).toBeGreaterThan(0.57);
+    expect(art.width / (72 * dp)).toBeLessThan(0.63);
+    const center = art.size / 2;
+    const corners = [art.left, art.right + 1].flatMap((x) =>
+      [art.top, art.bottom + 1].map((y) => Math.hypot(x - center, y - center))
+    );
+    expect(Math.max(...corners)).toBeLessThanOrEqual(33 * dp);
   });
 });
 
