@@ -2,11 +2,13 @@ import { useContext, useEffect, useState } from "react";
 import { Redirect } from "expo-router";
 
 import AuthenticationContext from "@contexts/authentication";
+import LaunchContext from "@contexts/launch";
 import { clearSession, getRefreshToken } from "@services/session";
 import { errorName } from "@services/error-name";
 
 export default function LaunchScreen() {
   const { isUserAuthenticated } = useContext(AuthenticationContext);
+  const { markReady } = useContext(LaunchContext);
   const [hasToken, setHasToken] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -24,6 +26,7 @@ export default function LaunchScreen() {
       console.error("Error retrieving token:", errorName(error));
     } finally {
       setIsLoading(false);
+      markReady();
     }
   }
 

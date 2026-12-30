@@ -66,6 +66,7 @@ export const color = {
     statusBar: "#FFFFFFCC",
     pinShadow: "#1C191733",
     shadow: "#1C1917",
+    launchTile: "#FFFFFF24",
   },
 } as const;
 

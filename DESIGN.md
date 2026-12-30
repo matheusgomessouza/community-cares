@@ -47,7 +47,7 @@ All colors come from `src/theme/tokens.ts`. A screen never uses a hex value.
 | `action.pressed` | `#7C2D12` | Pressed primary button |
 | `action.subtle` | `#FEEBD9` | Chip background |
 | `brand.300` | `#FBB97F` | Toast title on `surface.inverse` only (10.65:1). Never on a light surface. |
-| `brand.500` | `#EB841A` | Logo mark only. Never text, never a button fill. |
+| `brand.500` | `#EB841A` | Logo mark, app icon and launch screen background only. Never text, never a button fill. |
 | `status.success` | `#15803D` / subtle `#ECFDF3` / on-subtle `#166534` | Success |
 | `status.warning` | `#B45309` / subtle `#FFFBEB` / on-subtle `#92400E` | Warnings, missing location |
 | `status.danger` | `#B91C1C` / subtle `#FEF2F2` / on-subtle `#991B1B` | Errors |
@@ -58,7 +58,7 @@ colors `#C76E16`, `#EB841A` as text, `#FFF8F0`, `#EBCFB2`, `#9F9B9B` and `#333`
 are removed: they fail contrast or do not belong to the system.
 
 Overlays: dialog scrim `#1C191799`, sheet scrim `#1C191766`, status bar scrim
-on the map `#FFFFFFCC`.
+on the map `#FFFFFFCC`, launch screen tile `#FFFFFF24` (`overlay.launchTile`).
 
 ## Typography
 
@@ -100,6 +100,71 @@ to false. Layouts must still work at 200 % text size.
   `hand-heart`, shelter `house`, hospital `cross`.
 - An icon that is the only content of a control has an accessibility label.
 
+## Logo and launch screen
+
+Source frames: `02 Components` › `C13 App Logo` and `C14 Splash` in
+`community-cares.pen`.
+
+- The mark shows 2 hands that hold a bowl of food. The art is white on a
+  `brand.500` tile. The grains and the leaf are `brand.500` too, so they read
+  as holes in the art.
+- `src/components/ui/logo-mark-paths.ts` holds the vector paths of the frame
+  "Marca — arte base". The app draws the mark from these paths (`LogoMark`),
+  never from a PNG.
+- Lockup: the tile, a gap of 12, then the wordmark "Community Cares" in
+  Shrikhand. The compact lockup (`Logo`, on the sign-in screen) has a 32 tile
+  with radius 9 and the wordmark at 20 in `neutral.900`. On a dark surface the
+  wordmark is `text.onInverse`.
+- The clear space around the logo is half the icon height. The icon is at
+  least 24 px. Never rotate, stretch or recolor the icon. Never use the icon
+  alone as a button.
+
+The image files come from the same paths:
+
+| File | Content |
+|---|---|
+| `assets/icon.png` | 1024 px, no alpha. The C13 288 tile fills the square; the store and the phone cut the corners. |
+| `assets/adaptive-icon.png` | 1024 px Android foreground, transparent. The mark has the scale of `icon.png` inside the 72 dp visible area. |
+| `assets/splash-logo.png` | 520 px, opaque: the 104 tile, radius 30, `overlay.launchTile` on `brand.500`, white mark. |
+| `assets/splash-logo-dark.png` | 520 px, opaque: the 104 tile in `brand.500` on `surface.inverse`, white mark. |
+
+The 2 splash images are opaque, and their corners have the splash color. The
+`expo-splash-screen` plugin darkens pixels that are part transparent when it
+resizes the image, so a transparent tile shows grey on the phone.
+
+The app opens in 3 steps:
+
+1. The native splash (`expo-splash-screen`) shows the tile at the center of
+   the window, 104 dp wide, on `brand.500`, or on `surface.inverse` when the
+   phone is in dark mode. It stays until the fonts load.
+2. The launch screen (`LaunchSplash`) is a layer above the app. It shows the
+   same tile at the same place, so the mark does not move. The wordmark
+   (Shrikhand 30, line height 40) is 24 below the tile, and the tagline (14)
+   is 24 below the wordmark. At the bottom, 40 above the safe area: the
+   `loader` icon 22, "Carregando…" 13/600 and "Blumenau, Santa Catarina" 12,
+   with gaps of 12.
+3. The launch screen leaves when the first route is ready and 600 ms have
+   passed, or at 2 s. It fades out in `motion.base`. The route mounts under it
+   and loads in that time.
+
+| Part | Light | Dark |
+|---|---|---|
+| Background | `brand.500` | `surface.inverse` |
+| Tile | `overlay.launchTile` | `brand.500` |
+| Wordmark | `neutral.0` | `text.onInverse` |
+| Tagline, loading text, footer, loader | `brand.50` | `neutral.300` |
+
+- White on `brand.500` is 2.68:1. For this reason the launch screen holds no
+  text that the person must read: only the brand, the loading state and the
+  place. The next screen holds every text that the person needs.
+- With "reduce motion", the loader does not spin and the screen leaves with no
+  fade.
+- Screen readers read 1 element: role progress bar, state busy, label
+  "Carregando Community Cares" ("Loading Community Cares" in English).
+- The app under the launch screen is hidden from screen readers until the
+  launch screen leaves.
+- The status bar icons are light while the launch screen shows.
+
 ## Components
 
 | Component | Spec |
@@ -138,6 +203,7 @@ to false. Layouts must still work at 200 % text size.
 
 | Screen | Source frame | Notes |
 |---|---|---|
+| Launch | Components · C14 Splash | See Logo and launch screen. |
 | Sign in | Mobile · Entrar, Sign in (EN) | `surface.brandTint` background, hero map illustration, Shrikhand headline, sheet with the 18+ checkbox row, the GitHub button and the legal line. The app hides the Google button until the Google sign-in flow exists. |
 | Sign in — legal line | Not in the `.pen` yet (this file defines it) | "Ao entrar, você aceita os Termos de Uso e a Política de Privacidade." Each name opens the page on the website in the in-app browser (`expo-web-browser`): `/terms` and `/privacy` for `pt-BR`, `/en/terms` and `/en/privacy` for English. |
 | Sign in — 18+ | Not in the `.pen` yet (this file defines it) | ADR-002: the app is for adults. A checkbox row (same spec as the filter row, `user-check` icon) above the provider button: "I confirm that I am 18 or older". The provider button stays disabled until the box is checked. The box starts unchecked on every visit. |

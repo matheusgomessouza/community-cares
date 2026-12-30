@@ -197,6 +197,7 @@ import SignInScreen from "../app/signin";
 import MapScreen from "../app/map";
 import { setToastOffset, toastOffset } from "@services/toast-offset";
 import LaunchScreen from "../app/index";
+import LaunchContext from "@contexts/launch";
 import RankingScreen from "../app/ranking";
 import { color } from "@theme/tokens";
 import { SessionExpiredError } from "@services/session";
@@ -747,6 +748,24 @@ describe("Launch screen", () => {
 
     await act(async () => cleared(true));
     expect(mockRedirect).toHaveBeenCalledWith("/signin");
+  });
+
+  it("tells the launch screen that the route is ready once the token check ends", async () => {
+    const markReady = jest.fn();
+    mockGetRefreshToken.mockResolvedValue(null);
+    let cleared: (value: boolean) => void = () => undefined;
+    mockClearSession.mockReturnValue(new Promise<boolean>((r) => (cleared = r)));
+    await renderWithContexts(
+      <LaunchContext.Provider value={{ markReady }}>
+        <LaunchScreen />
+      </LaunchContext.Provider>
+    );
+
+    await act(async () => {});
+    expect(markReady).not.toHaveBeenCalled();
+
+    await act(async () => cleared(true));
+    expect(markReady).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a signed-in install on the map", async () => {
