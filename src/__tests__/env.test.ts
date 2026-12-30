@@ -1,3 +1,6 @@
+import { transformFileSync } from "@babel/core";
+import path from "path";
+
 const VALID = {
   EXPO_PUBLIC_CLIENT_ID: "client-id",
   EXPO_PUBLIC_GOOGLE_API_KEY: "maps-key",
@@ -69,5 +72,37 @@ describe("env", () => {
     expect(
       loadEnv({ ...VALID, EXPO_PUBLIC_ASSISTANT_ENABLED: undefined }).EXPO_PUBLIC_ASSISTANT_ENABLED
     ).toBeUndefined();
+  });
+});
+
+describe("env in a release bundle", () => {
+  // Jest reads the real process.env. Only the Metro transform of a release
+  // build shows which values the bundle keeps.
+  function releaseCode(values: Record<string, string>) {
+    const saved = { ...process.env };
+    Object.assign(process.env, values);
+    try {
+      const root = path.resolve(__dirname, "../..");
+      return transformFileSync(path.join(root, "src/env.ts"), {
+        cwd: root,
+        root,
+        configFile: path.join(root, "babel.config.js"),
+        babelrc: false,
+        caller: { name: "metro", bundler: "metro", platform: "android", isDev: false },
+      } as Parameters<typeof transformFileSync>[1])!.code!;
+    } finally {
+      process.env = saved;
+    }
+  }
+
+  it("writes the 4 public values into the bundle", () => {
+    const values = {
+      EXPO_PUBLIC_CLIENT_ID: "release-client-7731",
+      EXPO_PUBLIC_GOOGLE_API_KEY: "release-maps-7731",
+      EXPO_PUBLIC_API: "https://release-7731.example.com",
+      EXPO_PUBLIC_ASSISTANT_ENABLED: "release-flag-7731",
+    };
+    const code = releaseCode(values);
+    for (const value of Object.values(values)) expect(code).toContain(value);
   });
 });
