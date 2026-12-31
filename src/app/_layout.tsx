@@ -16,6 +16,7 @@ import { AuthenticationProvider } from "@contexts/authentication";
 import LaunchContext from "@contexts/launch";
 import { AchievementToastHost } from "@components/AchievementToastHost";
 import { LaunchSplash } from "@components/LaunchSplash";
+import { useTheme } from "@theme/useTheme";
 
 // The native splash stays until the fonts load, so the launch screen never
 // draws its wordmark in a fallback font.
@@ -24,6 +25,34 @@ SplashScreen.preventAutoHideAsync();
 // same place and fades its texts in. The default 400 ms native fade covered
 // most of the 600 ms minimum, so the texts only flashed.
 SplashScreen.setOptions({ duration: 0, fade: false });
+
+// The theme hook must run under PreferencesProvider, so the bar and the stack
+// live in a child of App and not in App itself.
+function ThemedStack() {
+  const { color, scheme } = useTheme();
+  return (
+    <>
+      {/* The icons follow the app theme, not the phone: a dark phone with the
+          light theme chosen still needs dark icons. */}
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      {/* The stack paints the canvas under each screen, so a push never shows
+          the white default card in the dark theme. */}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: color.surface.canvas },
+        }}
+      >
+        <Stack.Screen name="signin" />
+        <Stack.Screen name="map" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="achievements" />
+        <Stack.Screen name="ranking" />
+        <Stack.Screen name="assistant" />
+      </Stack>
+    </>
+  );
+}
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -50,9 +79,6 @@ export default function App() {
       <LaunchContext.Provider value={launch}>
         <AuthenticationProvider>
           <UsabilityProvider>
-            {/* The app has only a light theme. With "auto", a phone in dark mode
-                draws white icons on the light screens. */}
-            <StatusBar style="dark" />
             {/* Only the launch screen is open to screen readers while it shows:
                 the first route draws under it, and TalkBack would focus it first. */}
             <View
@@ -60,18 +86,7 @@ export default function App() {
               importantForAccessibility={launchShown ? "no-hide-descendants" : "auto"}
               accessibilityElementsHidden={launchShown}
             >
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                }}
-              >
-                <Stack.Screen name="signin" />
-                <Stack.Screen name="map" />
-                <Stack.Screen name="profile" />
-                <Stack.Screen name="achievements" />
-                <Stack.Screen name="ranking" />
-                <Stack.Screen name="assistant" />
-              </Stack>
+              <ThemedStack />
               <AchievementToastHost />
             </View>
             {launchShown && (

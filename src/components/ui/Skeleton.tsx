@@ -9,7 +9,8 @@ import {
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
-import { color, radius as radii } from "@theme/tokens";
+import { radius as radii } from "@theme/tokens";
+import { useTheme } from "@theme/useTheme";
 
 // A skeleton pulse is a slow, steady breath. The motion tokens are for
 // short UI transitions, and a 180 ms loop would flash.
@@ -67,6 +68,7 @@ interface SkeletonBoxProps {
 }
 
 export function SkeletonBox({ width, height, radius = radii.sm }: SkeletonBoxProps) {
+  const { color } = useTheme();
   return (
     <View
       style={{ width, height, borderRadius: radius, backgroundColor: color.border.default }}

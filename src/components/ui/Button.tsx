@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { brand, color, font, neutral, radius, space } from "@theme/tokens";
+import { font, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -16,7 +17,7 @@ interface ButtonProps {
   testID?: string;
 }
 
-const palette = {
+const makePalette = (color: ColorPalette) => ({
   primary: {
     fill: color.action.default,
     pressedFill: color.action.pressed,
@@ -26,14 +27,14 @@ const palette = {
   },
   secondary: {
     fill: color.surface.raised,
-    pressedFill: neutral[200],
+    pressedFill: color.surface.pressed,
     label: color.text.primary,
     pressedLabel: color.text.primary,
     border: color.border.strong,
   },
   ghost: {
     fill: "transparent",
-    pressedFill: brand[100],
+    pressedFill: color.action.subtle,
     label: color.action.default,
     pressedLabel: color.action.pressed,
     border: undefined,
@@ -46,7 +47,7 @@ const palette = {
     pressedLabel: color.text.onAction,
     border: undefined,
   },
-} as const;
+});
 
 export function Button({
   label,
@@ -58,7 +59,8 @@ export function Button({
   size = "default",
   testID,
 }: ButtonProps) {
-  const colors = palette[variant];
+  const { color } = useTheme();
+  const colors = useThemedStyles(makePalette)[variant];
   const inactive = disabled || loading;
   const disabledLook = disabled && !loading;
 
@@ -86,7 +88,7 @@ export function Button({
         },
         colors.border && {
           borderWidth: 1,
-          borderColor: disabledLook ? neutral[300] : colors.border,
+          borderColor: disabledLook ? color.border.subtle : colors.border,
         },
       ]}
     >

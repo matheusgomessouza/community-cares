@@ -19,7 +19,7 @@ import { Avatar } from "@components/ui/Avatar";
 import { BottomSheet } from "@components/ui/BottomSheet";
 import { Button } from "@components/ui/Button";
 import { CheckboxRow } from "@components/ui/CheckboxRow";
-import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
+import { IconButton, iconSize } from "@components/ui/IconButton";
 import { InlineAlert } from "@components/ui/InlineAlert";
 import { TypeBadge } from "@components/ui/TypeBadge";
 import {
@@ -31,7 +31,8 @@ import {
 } from "@constants/locationTypes";
 import { errorName } from "@services/error-name";
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, motion, radius, shadow, space } from "@theme/tokens";
+import { font, fontSize, motion, radius, shadow, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 import communityKitchenPin from "../../assets/pins/community-kitchen.png";
 import communityKitchenPinSelected from "../../assets/pins/community-kitchen-selected.png";
@@ -76,6 +77,8 @@ function usePinImages() {
 }
 
 export default function MapScreen() {
+  const { color, scheme } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { showFilter, setShowFilter, selectedFilters, setSelectedFilters } =
     useContext(UsabilityContext);
   const { profileData, setProfileInfo } = useContext(AuthenticationContext);
@@ -328,6 +331,9 @@ export default function MapScreen() {
           cameraPosition={INITIAL_CAMERA}
           markers={googleMarkers}
           properties={mapProperties}
+          colorScheme={
+            scheme === "dark" ? GoogleMaps.MapColorScheme.DARK : GoogleMaps.MapColorScheme.LIGHT
+          }
           uiSettings={{ ...mapUiSettings, zoomControlsEnabled: false, mapToolbarEnabled: false }}
           onMarkerClick={onMarkerClick}
           onMapClick={() => setSelectedId(null)}
@@ -340,6 +346,9 @@ export default function MapScreen() {
           cameraPosition={INITIAL_CAMERA}
           markers={appleMarkers}
           properties={mapProperties}
+          colorScheme={
+            scheme === "dark" ? AppleMaps.MapColorScheme.DARK : AppleMaps.MapColorScheme.LIGHT
+          }
           uiSettings={mapUiSettings}
           onMarkerClick={onMarkerClick}
           onMapClick={() => setSelectedId(null)}
@@ -373,7 +382,7 @@ export default function MapScreen() {
             accessibilityLabel={t("map.openFilter")}
             onPress={() => setShowFilter(true)}
           >
-            <SlidersHorizontal size={iconSize} color={iconColor} />
+            <SlidersHorizontal size={iconSize} color={color.text.primary} />
           </IconButton>
         </View>
 
@@ -460,7 +469,7 @@ export default function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: color.surface.sunken,
@@ -499,7 +508,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: radius.full,
     backgroundColor: color.surface.raised,
-    ...shadow,
+    ...shadow(color),
   },
   avatarButton: {
     borderRadius: radius.full,
@@ -519,7 +528,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: color.surface.raised,
-    ...shadow,
+    ...shadow(color),
   },
   infoRows: {
     gap: space[2],

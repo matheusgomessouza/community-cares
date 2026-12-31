@@ -1,9 +1,12 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 
-import { color, font, fontSize, space } from "@theme/tokens";
+import { font, fontSize, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 export function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.row}>
       <Icon size={20} color={color.action.default} />
@@ -14,7 +17,7 @@ export function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

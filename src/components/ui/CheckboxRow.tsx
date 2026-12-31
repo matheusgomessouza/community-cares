@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Check, type LucideIcon } from "lucide-react-native";
 
-import { color, font, fontSize, space } from "@theme/tokens";
+import { font, fontSize, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 interface CheckboxRowProps {
   label: string;
@@ -11,6 +12,8 @@ interface CheckboxRowProps {
 }
 
 export function CheckboxRow({ label, checked, onToggle, Icon }: CheckboxRowProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onToggle}
@@ -28,7 +31,7 @@ export function CheckboxRow({ label, checked, onToggle, Icon }: CheckboxRowProps
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   row: {
     minHeight: 52,
     flexDirection: "row",

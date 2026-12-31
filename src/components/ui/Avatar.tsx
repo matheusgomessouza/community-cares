@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 
-import { color, font, radius } from "@theme/tokens";
+import { font, radius, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 
 interface AvatarProps {
   name?: string;
@@ -20,6 +21,7 @@ export function initialsOf(name?: string, login?: string): string {
 }
 
 export function Avatar({ name, login, imageUrl, size }: AvatarProps) {
+  const styles = useThemedStyles(makeStyles);
   const dimension = { width: size, height: size, borderRadius: radius.full };
 
   if (imageUrl) {
@@ -42,7 +44,7 @@ export function Avatar({ name, login, imageUrl, size }: AvatarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   fallback: {
     backgroundColor: color.surface.brandTint,
     justifyContent: "center",

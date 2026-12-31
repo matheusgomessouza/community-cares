@@ -16,7 +16,8 @@ import { joinBlockedUntil, localIsoDate, monthTitle, useRanking } from "@hooks/u
 import { useSignInAgain } from "@hooks/useSignInAgain";
 import { useI18n } from "@i18n/index";
 import type { RankingMonth, RankingProfile } from "@services/community-cares";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 type MonthChoice = "current" | "previous";
 
@@ -31,6 +32,8 @@ function ParticipationCard({
   onChangeNickname: () => void;
   onLeave: () => void;
 }) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t, formatDate } = useI18n();
   const blockedUntil = joinBlockedUntil(profile.eligibleOn, localIsoDate(new Date()));
   const on = profile.optIn && !!profile.nickname;
@@ -77,6 +80,7 @@ function MonthList({
   profile: RankingProfile;
   minimumUsers: number;
 }) {
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
 
   if (!month.available) {
@@ -135,6 +139,7 @@ function MonthList({
 }
 
 export default function RankingScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const { state, reload } = useRanking();
   const signInAgain = useSignInAgain();
@@ -237,6 +242,7 @@ export default function RankingScreen() {
 const SKELETON_ROWS = 5;
 
 function RankingSkeleton({ label }: { label: string }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Skeleton testID="ranking-skeleton" label={label} style={styles.skeleton}>
       <View style={styles.card}>
@@ -276,7 +282,7 @@ function RankingSkeleton({ label }: { label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: color.surface.canvas,

@@ -9,7 +9,8 @@ import * as Services from "@services/index";
 import { RankingRefusedError, type RankingProfile } from "@services/community-cares";
 import { openLegalDocument } from "@services/legal";
 import { SessionExpiredError } from "@services/session";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 // "join" saves the nickname and then shows the consent; "change" only saves
 // the nickname. Both steps share 1 modal: on iOS a 2nd modal that opens
@@ -27,6 +28,8 @@ interface RankingSheetProps {
 }
 
 export function RankingSheet({ step, profile, onStep, onChanged, onExpired }: RankingSheetProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t, locale, formatDate } = useI18n();
   const [nickname, setNickname] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +149,7 @@ export function RankingSheet({ step, profile, onStep, onChanged, onExpired }: Ra
           <Text
             style={styles.link}
             accessibilityRole="link"
-            onPress={() => openLegalDocument(locale, "privacy")}
+            onPress={() => openLegalDocument(locale, "privacy", color.action.default)}
           >
             {t("legal.privacy")}
           </Text>
@@ -203,7 +206,7 @@ export function RankingSheet({ step, profile, onStep, onChanged, onExpired }: Ra
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   body: {
     fontFamily: font.regular,
     fontSize: fontSize.small,

@@ -12,7 +12,7 @@ import { Button } from "@components/ui/Button";
 import { LeaveRankingDialog } from "@components/LeaveRankingDialog";
 import { PreferencesSection } from "@components/PreferencesSection";
 import { Dialog } from "@components/ui/Dialog";
-import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
+import { IconButton, iconSize } from "@components/ui/IconButton";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { SectionTitle } from "@components/ui/SectionTitle";
 import { Skeleton, SkeletonBox } from "@components/ui/Skeleton";
@@ -23,7 +23,8 @@ import { errorName } from "@services/error-name";
 import { appEvents } from "@services/events";
 import { openLegalDocument } from "@services/legal";
 import { showSignIn } from "@services/navigation";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 // The app asks the server to revoke the token before it deletes the session.
 // If the app closes during the wait, the person is still signed in and can sign
@@ -40,6 +41,8 @@ async function endSession(): Promise<boolean> {
 }
 
 export default function ProfileScreen() {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { setIsUserAuthenticated, profileData } = useContext(AuthenticationContext);
   const { t, locale, formatDate } = useI18n();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -110,7 +113,7 @@ export default function ProfileScreen() {
         onBack={() => router.dismissTo("/map")}
         trailing={
           <IconButton accessibilityLabel={t("profile.help")} onPress={() => router.navigate("assistant")}>
-            <CircleHelp size={iconSize} color={iconColor} />
+            <CircleHelp size={iconSize} color={color.text.primary} />
           </IconButton>
         }
       />
@@ -315,14 +318,14 @@ export default function ProfileScreen() {
 
         <View testID="legal-links" style={styles.legalLinks}>
           <Pressable
-            onPress={() => openLegalDocument(locale, "privacy")}
+            onPress={() => openLegalDocument(locale, "privacy", color.action.default)}
             accessibilityRole="link"
             style={styles.linkTarget}
           >
             <Text style={styles.link}>{t("legal.privacy")}</Text>
           </Pressable>
           <Pressable
-            onPress={() => openLegalDocument(locale, "terms")}
+            onPress={() => openLegalDocument(locale, "terms", color.action.default)}
             accessibilityRole="link"
             style={styles.linkTarget}
           >
@@ -380,7 +383,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: color.surface.canvas,

@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space } from "@theme/tokens";
+import { useTheme } from "@theme/useTheme";
 
 interface InlineAlertProps {
   tone: "info" | "warning" | "danger";
@@ -13,6 +14,7 @@ interface InlineAlertProps {
 }
 
 export function InlineAlert({ tone, Icon, title, body, action, testID }: InlineAlertProps) {
+  const { color } = useTheme();
   const palette = color.status[tone];
 
   return (

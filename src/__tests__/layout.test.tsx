@@ -7,6 +7,11 @@ import { LAUNCH_MIN_MS } from "@components/LaunchSplash";
 const mockFonts = { current: [true, null] as [boolean, Error | null] };
 const mockSplash = { preventAutoHideAsync: jest.fn(), hide: jest.fn(), setOptions: jest.fn() };
 
+const mockStoredPreferences = { current: null as string | null };
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: () => Promise.resolve(mockStoredPreferences.current),
+  setItemAsync: () => Promise.resolve(),
+}));
 jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: () => mockSplash.preventAutoHideAsync(),
   hide: () => mockSplash.hide(),
@@ -81,6 +86,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   mockSplash.hide.mockReset();
   mockFonts.current = [true, null];
+  mockStoredPreferences.current = null;
 });
 
 it("keeps the native splash from the first import", () => {
@@ -126,6 +132,18 @@ it("draws dark status bar icons on the light app after the launch screen", async
   });
   expect(screen.queryByTestId("status-bar-light")).toBeNull();
   expect(screen.getByTestId("status-bar-dark")).toBeTruthy();
+});
+
+it("draws light status bar icons when the person chose the dark theme", async () => {
+  mockStoredPreferences.current = JSON.stringify({ language: "auto", theme: "dark" });
+  await render(<App />);
+  await fireEvent.press(screen.getByText("Route ready", { includeHiddenElements: true }));
+
+  await act(async () => {
+    jest.advanceTimersByTime(LAUNCH_MIN_MS);
+  });
+  expect(screen.queryByTestId("status-bar-dark")).toBeNull();
+  expect(screen.getByTestId("status-bar-light")).toBeTruthy();
 });
 
 it("hides the route from screen readers until the launch screen leaves", async () => {

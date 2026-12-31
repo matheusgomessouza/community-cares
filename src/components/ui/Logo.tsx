@@ -1,9 +1,11 @@
 import { StyleSheet, Text, View } from "react-native";
 
-import { brand, font, neutral } from "@theme/tokens";
+import { brand, font, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 import { LogoMark } from "./LogoMark";
 
 export function Logo() {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.row} accessible accessibilityRole="image" accessibilityLabel="Community Cares">
       {/* brand.500 is allowed for the logo mark only (DESIGN.md, color tokens). */}
@@ -13,7 +15,7 @@ export function Logo() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -22,6 +24,6 @@ const styles = StyleSheet.create({
   wordmark: {
     fontFamily: font.brand,
     fontSize: 20,
-    color: neutral[900],
+    color: color.text.primary,
   },
 });

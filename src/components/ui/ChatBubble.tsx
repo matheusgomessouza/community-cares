@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { color, font, radius, space } from "@theme/tokens";
+import { font, radius, space, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 
 interface ChatBubbleProps {
   author: "user" | "assistant";
@@ -13,6 +14,7 @@ interface ChatBubbleProps {
 // Text stays plain: model output never reaches a WebView or an HTML renderer
 // (ADR-001).
 export function ChatBubble({ author, authorLabel, children, testID }: ChatBubbleProps) {
+  const styles = useThemedStyles(makeStyles);
   const isUser = author === "user";
 
   return (
@@ -36,7 +38,7 @@ export function ChatBubble({ author, authorLabel, children, testID }: ChatBubble
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   row: {
     flexDirection: "row",
   },

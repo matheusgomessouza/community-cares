@@ -3,7 +3,8 @@ import { AccessibilityInfo, Modal, StyleSheet, Text, View } from "react-native";
 import { CircleAlert } from "lucide-react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
-import { color, font, fontSize, radius, shadow, space } from "@theme/tokens";
+import { font, fontSize, radius, shadow, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 interface DialogProps {
   visible: boolean;
@@ -26,6 +27,8 @@ export function Dialog({
   tone = "danger",
   testID,
 }: DialogProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const reduceMotion = useReducedMotion();
   const titleRef = useRef<Text>(null);
 
@@ -65,7 +68,7 @@ export function Dialog({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: color.overlay.dialog,
@@ -80,7 +83,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: space[6],
     gap: space[3],
-    ...shadow,
+    ...shadow(color),
   },
   iconCircle: {
     width: 48,

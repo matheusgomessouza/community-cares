@@ -15,7 +15,8 @@ import { CheckboxRow } from "@components/ui/CheckboxRow";
 import { Dialog } from "@components/ui/Dialog";
 import { Logo } from "@components/ui/Logo";
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, neutral, radius, shadow, space } from "@theme/tokens";
+import { font, fontSize, radius, shadow, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 import { env } from "../env";
 import { ADULT_TEXT_VERSION } from "@constants/legal";
 import { openLegalDocument } from "@services/legal";
@@ -29,6 +30,8 @@ const discovery = {
 };
 
 export default function SignInScreen() {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const {
     codeExchange,
     showSignInError,
@@ -114,7 +117,7 @@ export default function SignInScreen() {
           label={isAuthenticating ? t("signIn.githubLoading") : t("signIn.github")}
           loading={isAuthenticating}
           disabled={!request || !adultConfirmed}
-          leading={<FontAwesome name="github" size={20} color={neutral[900]} />}
+          leading={<FontAwesome name="github" size={20} color={color.text.primary} />}
           onPress={() => signInWithGithub()}
         />
         <Text testID="sign-in-legal" style={styles.legal}>
@@ -122,7 +125,7 @@ export default function SignInScreen() {
           <Text
             style={styles.legalLink}
             accessibilityRole="link"
-            onPress={() => openLegalDocument(locale, "terms")}
+            onPress={() => openLegalDocument(locale, "terms", color.action.default)}
           >
             {t("legal.terms")}
           </Text>
@@ -130,7 +133,7 @@ export default function SignInScreen() {
           <Text
             style={styles.legalLink}
             accessibilityRole="link"
-            onPress={() => openLegalDocument(locale, "privacy")}
+            onPress={() => openLegalDocument(locale, "privacy", color.action.default)}
           >
             {t("legal.privacy")}
           </Text>
@@ -159,7 +162,7 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: color.surface.brandTint,
@@ -174,13 +177,13 @@ const styles = StyleSheet.create({
   headline: {
     fontFamily: font.brand,
     fontSize: fontSize.display,
-    color: neutral[900],
+    color: color.text.primary,
   },
   body: {
     fontFamily: font.regular,
     fontSize: fontSize.body,
     lineHeight: 24,
-    color: neutral[800],
+    color: color.text.onBrandTint,
   },
   sheet: {
     gap: 14,
@@ -190,7 +193,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface.raised,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    ...shadow,
+    ...shadow(color),
   },
   sheetTitle: {
     fontFamily: font.bold,

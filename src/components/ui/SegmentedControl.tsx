@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { color, font, fontSize, radius, shadow, space } from "@theme/tokens";
+import { font, fontSize, radius, shadow, space, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 
 const OPTION_SLOP = { top: space[1], bottom: space[1] };
 
@@ -23,6 +24,7 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
   testID,
 }: SegmentedControlProps<T>) {
+  const styles = useThemedStyles(makeStyles);
   const choice = kind === "choice";
   return (
     <View
@@ -53,7 +55,7 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   track: {
     flexDirection: "row",
     minHeight: 44,
@@ -70,7 +72,7 @@ const styles = StyleSheet.create({
   },
   selected: {
     backgroundColor: color.surface.selected,
-    ...shadow,
+    ...shadow(color),
     shadowOpacity: 0.08,
     shadowRadius: 4,
     elevation: 2,

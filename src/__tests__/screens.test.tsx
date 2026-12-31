@@ -8,6 +8,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react-n
 
 import AuthenticationContext from "@contexts/authentication";
 import UsabilityContext from "@contexts/usability";
+import PreferencesContext from "@contexts/preferences";
+import type { ThemePreference } from "@services/preferences";
 import type * as interfaces from "@interfaces/index";
 
 const mockLocales = { current: [{ languageCode: "en" }] };
@@ -173,6 +175,7 @@ jest.mock("expo-location", () => ({
 interface MapProps {
   markers: Array<{ id: string }>;
   properties: Record<string, unknown>;
+  colorScheme?: string;
   onMarkerClick: (marker: { id?: string }) => void;
   onMapLoaded?: () => void;
 }
@@ -187,7 +190,11 @@ jest.mock("expo-maps", () => {
     useImperativeHandle(props.ref, () => ({ setCameraPosition: mockSetCameraPosition }));
     return <View testID="map" />;
   }
-  return { GoogleMaps: { View: MapView }, AppleMaps: { View: MapView } };
+  const MapColorScheme = { LIGHT: "LIGHT", DARK: "DARK" };
+  return {
+    GoogleMaps: { View: MapView, MapColorScheme },
+    AppleMaps: { View: MapView, MapColorScheme },
+  };
 });
 
 import ProfileScreen from "../app/profile";
@@ -199,7 +206,8 @@ import { setToastOffset, toastOffset } from "@services/toast-offset";
 import LaunchScreen from "../app/index";
 import LaunchContext from "@contexts/launch";
 import RankingScreen from "../app/ranking";
-import { color } from "@theme/tokens";
+import { color, darkColor } from "@theme/tokens";
+import { colorsDrawn, lightColorsDrawn } from "../test-support/theme-colors";
 import { SessionExpiredError } from "@services/session";
 import {
   RankingRefusedError,
@@ -293,6 +301,8 @@ const OUT_OF_RANKING = rankingResponse(
   { me: null }
 );
 
+const renderTheme = { current: "auto" as ThemePreference };
+
 async function renderWithContexts(
   ui: ReactNode,
   auth: Partial<interfaces.AuthenticationContextProps> = {},
@@ -318,13 +328,27 @@ async function renderWithContexts(
     ...usability,
   } as interfaces.UsabilityContextProps;
 
+  const tree = (
+    <AuthenticationContext.Provider value={authValue}>
+      <UsabilityContext.Provider value={usabilityValue}>{ui}</UsabilityContext.Provider>
+    </AuthenticationContext.Provider>
+  );
+  const preferences = {
+    language: "auto" as const,
+    theme: renderTheme.current,
+    setLanguage: jest.fn(),
+    setTheme: jest.fn(),
+  };
+
   return {
     authValue,
     usabilityValue,
     ...await render(
-      <AuthenticationContext.Provider value={authValue}>
-        <UsabilityContext.Provider value={usabilityValue}>{ui}</UsabilityContext.Provider>
-      </AuthenticationContext.Provider>
+      renderTheme.current === "auto" ? (
+        tree
+      ) : (
+        <PreferencesContext.Provider value={preferences}>{tree}</PreferencesContext.Provider>
+      )
     ),
   };
 }
@@ -1925,5 +1949,66 @@ describe("Legal links", () => {
       "https://community-cares-web.vercel.app/en/terms",
       "https://community-cares-web.vercel.app/en/privacy",
     ]);
+  });
+});
+
+describe("Dark theme", () => {
+  beforeEach(() => {
+    renderTheme.current = "dark";
+    mockGetRanking.mockResolvedValue(rankingResponse());
+  });
+  afterEach(() => {
+    renderTheme.current = "auto";
+  });
+
+  it.each([
+    ["profile", renderProfile, darkColor.surface.canvas],
+    ["sign-in", () => renderWithContexts(<SignInScreen />), darkColor.surface.brandTint],
+    ["achievements", renderAchievements, darkColor.surface.canvas],
+    ["ranking", renderRanking, darkColor.surface.canvas],
+  ])("draws the %s screen with no light-only color", async (_name, renderScreen, background) => {
+    await renderScreen();
+
+    const tree = screen.toJSON();
+    expect(lightColorsDrawn(tree)).toEqual([]);
+    expect(colorsDrawn(tree)).toContain(background.toUpperCase());
+  });
+
+  it("draws the map, its controls and the place sheet in the dark theme", async () => {
+    await renderMap();
+    await act(async () => mockMapProps.current.onMarkerClick({ id: "1" }));
+
+    expect(mockMapProps.current.colorScheme).toBe("DARK");
+    expect(lightColorsDrawn(screen.toJSON())).toEqual([]);
+  });
+
+  it("keeps the light map in the light theme", async () => {
+    renderTheme.current = "light";
+    await renderMap();
+
+    expect(mockMapProps.current.colorScheme).toBe("LIGHT");
+  });
+
+  it("draws the achievement toast with no light-only color", async () => {
+    await render(
+      <PreferencesContext.Provider
+        value={{ language: "auto", theme: "dark", setLanguage: jest.fn(), setTheme: jest.fn() }}
+      >
+        <AchievementToastHost />
+      </PreferencesContext.Provider>
+    );
+    await act(() => unlock([{ id: "guide", points: 10, public: true }]));
+
+    expect(screen.getByTestId("achievement-toast")).toBeTruthy();
+    expect(lightColorsDrawn(screen.toJSON())).toEqual([]);
+  });
+
+  it("tints the browser controls with the dark action color", async () => {
+    await renderProfile();
+    await press(within(screen.getByTestId("legal-links")).getByRole("link", { name: "Privacy Policy" }));
+
+    expect(mockOpenBrowser).toHaveBeenCalledWith(expect.any(String), {
+      controlsColor: darkColor.action.default,
+    });
   });
 });

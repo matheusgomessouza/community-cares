@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
-import { color, neutral, radius, touchTarget } from "@theme/tokens";
+import { radius, touchTarget, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 
 interface IconButtonProps {
   accessibilityLabel: string;
@@ -18,6 +19,7 @@ export function IconButton({
   style,
   testID,
 }: IconButtonProps) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       testID={testID}
@@ -28,7 +30,7 @@ export function IconButton({
       style={({ pressed }) => [
         styles.base,
         style,
-        pressed && { backgroundColor: neutral[200] },
+        pressed && styles.pressed,
       ]}
     >
       {children}
@@ -37,14 +39,16 @@ export function IconButton({
 }
 
 export const iconSize = 22;
-export const iconColor = color.text.primary;
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   base: {
     width: touchTarget,
     height: touchTarget,
     borderRadius: radius.full,
     justifyContent: "center",
     alignItems: "center",
+  },
+  pressed: {
+    backgroundColor: color.surface.pressed,
   },
 });

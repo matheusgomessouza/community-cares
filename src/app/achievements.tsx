@@ -10,9 +10,12 @@ import { Skeleton, SkeletonBox } from "@components/ui/Skeleton";
 import { useAchievements } from "@hooks/useAchievements";
 import { useSignInAgain } from "@hooks/useSignInAgain";
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 export default function AchievementsScreen() {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const { state, reload } = useAchievements();
   const signInAgain = useSignInAgain();
@@ -96,6 +99,7 @@ export default function AchievementsScreen() {
 }
 
 function AchievementsSkeleton({ label }: { label: string }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Skeleton testID="achievements-skeleton" label={label} style={styles.skeleton}>
       <View style={styles.summary}>
@@ -123,7 +127,7 @@ function AchievementsSkeleton({ label }: { label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: color.surface.canvas,
