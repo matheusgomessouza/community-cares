@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AccessibilityInfo, Alert, AppState, Linking, Platform, StyleSheet } from "react-native";
+import { AccessibilityInfo, Alert, AppState, Linking, PixelRatio, Platform, StyleSheet } from "react-native";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 
 // A press inside act(async () => { ... }) has no await. In RNTL 14, an awaited
@@ -176,6 +176,7 @@ interface MapProps {
   markers: Array<{ id: string }>;
   properties: Record<string, unknown>;
   colorScheme?: string;
+  polylines?: Array<{ id?: string; coordinates: unknown[]; color?: string; width?: number }>;
   onMarkerClick: (marker: { id?: string }) => void;
   onMapLoaded?: () => void;
 }
@@ -196,6 +197,12 @@ jest.mock("expo-maps", () => {
     AppleMaps: { View: MapView, MapColorScheme },
   };
 });
+
+const mockRequestRoute = jest.fn();
+jest.mock("@services/routes", () => ({
+  ...jest.requireActual("@services/routes"),
+  requestRoute: (...args: unknown[]) => mockRequestRoute(...args),
+}));
 
 import ProfileScreen from "../app/profile";
 import AchievementsScreen from "../app/achievements";
@@ -385,6 +392,7 @@ beforeEach(() => {
   mockRequestPermission.mockReset();
   mockRequestPermission.mockImplementation(async () => mockPermission.current);
   mockSetCameraPosition.mockReset();
+  mockRequestRoute.mockReset();
   mockPostLogout.mockReset();
   mockAuthResponse.current = null;
   mockGetRefreshToken.mockResolvedValue("rt-1");
@@ -1974,6 +1982,17 @@ describe("Dark theme", () => {
     expect(colorsDrawn(tree)).toContain(background.toUpperCase());
   });
 
+  it("draws the route line, its summary and its steps in the dark theme", async () => {
+    mockRequestRoute.mockResolvedValue({ ok: true, route: TRANSIT_ROUTE });
+    await openPlaceWithFix();
+
+    await fireEvent.press(screen.getByRole("radio", { name: "Transit" }));
+
+    expect(mockMapProps.current.polylines?.[0]?.color).toBe(darkColor.action.default);
+    expect(screen.getByTestId("route-steps")).toBeTruthy();
+    expect(lightColorsDrawn(screen.toJSON())).toEqual([]);
+  });
+
   it("draws the map, its controls and the place sheet in the dark theme", async () => {
     await renderMap();
     await act(async () => mockMapProps.current.onMarkerClick({ id: "1" }));
@@ -2010,5 +2029,248 @@ describe("Dark theme", () => {
     expect(mockOpenBrowser).toHaveBeenCalledWith(expect.any(String), {
       controlsColor: darkColor.action.default,
     });
+  });
+});
+
+const ROUTE_PATH = [
+  { latitude: -26.918, longitude: -49.066 },
+  { latitude: -26.91, longitude: -49.06 },
+];
+const WALK_ROUTE = {
+  mode: "walk",
+  durationSeconds: 754,
+  distanceMeters: 950,
+  path: ROUTE_PATH,
+  steps: [],
+};
+const DRIVE_ROUTE = { ...WALK_ROUTE, mode: "drive", durationSeconds: 320, distanceMeters: 3608 };
+const TRANSIT_ROUTE = {
+  mode: "transit",
+  durationSeconds: 1384,
+  distanceMeters: 3608,
+  path: ROUTE_PATH,
+  steps: [
+    { kind: "walk", durationSeconds: 193, distanceMeters: 246 },
+    {
+      kind: "transit",
+      vehicle: "BUS",
+      line: "12",
+      headsign: "Centro",
+      departureStop: "Rua das Palmeiras",
+      arrivalStop: "Catedral",
+      departureTime: "16:47",
+      stopCount: 5,
+      durationSeconds: 360,
+    },
+    { kind: "walk", durationSeconds: 684, distanceMeters: 758 },
+  ],
+};
+const FIX = { latitude: -26.9, longitude: -49.07, accuracy: 5 };
+
+async function openPlaceWithFix(withFix = true) {
+  await renderMap();
+  if (withFix) await act(async () => mockPositionListener.current?.({ coords: FIX }));
+  await act(async () => mockMapProps.current.onMarkerClick({ id: "1" }));
+}
+
+function routeSection() {
+  return within(screen.getByTestId("route-section"));
+}
+
+describe("Route to a place", () => {
+  beforeEach(() => {
+    mockRequestRoute.mockResolvedValue({ ok: true, route: WALK_ROUTE });
+  });
+
+  it("offers the route and sends nothing before a press", async () => {
+    await openPlaceWithFix();
+
+    expect(screen.getByRole("header", { name: "Directions" })).toBeTruthy();
+    expect(screen.getByLabelText("Travel mode")).toBeTruthy();
+    for (const mode of ["Walk", "Car", "Transit"]) {
+      expect(screen.getByRole("radio", { name: mode })).toBeTruthy();
+    }
+    expect(screen.getByText("To draw the route, we send your position to Google.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Draw route" })).toBeTruthy();
+    expect(mockRequestRoute).not.toHaveBeenCalled();
+    expect(mockMapProps.current.polylines).toEqual([]);
+  });
+
+  it("draws the walking route, fits the camera and clears it", async () => {
+    await openPlaceWithFix();
+    mockSetCameraPosition.mockClear();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+
+    expect(mockRequestRoute).toHaveBeenCalledWith(expect.objectContaining(FIX), 1, "walk", "en");
+    expect(screen.getByText("13 min · 950 m")).toBeTruthy();
+    expect(screen.getByText("On foot · path suggested by Google")).toBeTruthy();
+    expect(mockMapProps.current.polylines).toEqual([
+      { id: "route", coordinates: ROUTE_PATH, color: color.action.default, width: 6 },
+    ]);
+    const camera = mockSetCameraPosition.mock.calls.at(-1)?.[0];
+    expect(camera.coordinates.latitude).toBeLessThan(-26.91);
+    expect(camera.coordinates.longitude).toBeCloseTo(-49.063, 3);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Clear route" }));
+
+    expect(mockMapProps.current.polylines).toEqual([]);
+    expect(screen.queryByText("13 min · 950 m")).toBeNull();
+    expect(screen.getByRole("button", { name: "Draw route" })).toBeTruthy();
+  });
+
+  it("fits the route again above a taller sheet", async () => {
+    await openPlaceWithFix();
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+    const before = mockSetCameraPosition.mock.calls.at(-1)?.[0];
+
+    await fireEvent(screen.getByTestId("location-sheet"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } },
+    });
+
+    const after = mockSetCameraPosition.mock.calls.at(-1)?.[0];
+    expect(after).not.toBe(before);
+    expect(after.coordinates.latitude).toBeLessThan(before.coordinates.latitude);
+  });
+
+  it("draws the Android line 6 points wide in pixels", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    const ratio = jest.spyOn(PixelRatio, "getPixelSizeForLayoutSize").mockReturnValue(21);
+    try {
+      await openPlaceWithFix();
+      await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+
+      expect(ratio).toHaveBeenCalledWith(6);
+      expect(mockMapProps.current.polylines?.[0]?.width).toBe(21);
+    } finally {
+      ratio.mockRestore();
+      os.restore();
+    }
+  });
+
+  it("draws a transit route with its steps when the person picks the mode", async () => {
+    mockRequestRoute.mockResolvedValue({ ok: true, route: TRANSIT_ROUTE });
+    await openPlaceWithFix();
+
+    await fireEvent.press(screen.getByRole("radio", { name: "Transit" }));
+
+    expect(mockRequestRoute).toHaveBeenCalledWith(expect.anything(), 1, "transit", "en");
+    expect(screen.getByText("23 min · 1 bus")).toBeTruthy();
+    expect(screen.getByText("Leaves at 16:47 · Google schedules")).toBeTruthy();
+    const steps = within(screen.getByTestId("route-steps"));
+    expect(steps.getByLabelText("Walk 3 min, to Rua das Palmeiras")).toBeTruthy();
+    expect(steps.getByLabelText("Bus 12 · Centro, 5 stops · 6 min · get off at Catedral")).toBeTruthy();
+    expect(steps.getByLabelText("Walk 11 min, to the place")).toBeTruthy();
+  });
+
+  it("shows the distance and no steps for a car route", async () => {
+    mockRequestRoute.mockResolvedValue({ ok: true, route: DRIVE_ROUTE });
+    await openPlaceWithFix();
+
+    await fireEvent.press(screen.getByRole("radio", { name: "Car" }));
+
+    expect(screen.getByText("5 min · 3.6 km")).toBeTruthy();
+    expect(screen.getByText("By car · no live traffic")).toBeTruthy();
+    expect(screen.queryByTestId("route-steps")).toBeNull();
+  });
+
+  it("asks for the location when the phone has no position yet", async () => {
+    await openPlaceWithFix(false);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+
+    expect(mockRequestRoute).not.toHaveBeenCalled();
+    expect(routeSection().getByText("Allow location access to draw the route.")).toBeTruthy();
+    expect(routeSection().getByRole("button", { name: "Allow location" })).toBeTruthy();
+  });
+
+  it.each([
+    ["limit", "Route limit reached"],
+    ["no_route", "No route"],
+    ["no_location", "Place unavailable"],
+    ["unavailable", "Route unavailable"],
+  ])("explains a %s answer and lets the person try again", async (reason, title) => {
+    mockRequestRoute.mockResolvedValue({ ok: false, reason });
+    await openPlaceWithFix();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+
+    expect(routeSection().getByText(title)).toBeTruthy();
+    expect(mockMapProps.current.polylines).toEqual([]);
+    mockRequestRoute.mockResolvedValue({ ok: true, route: WALK_ROUTE });
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+    expect(screen.getByText("13 min · 950 m")).toBeTruthy();
+  });
+
+  it("sends the person to sign in again when the session ended", async () => {
+    mockRequestRoute.mockResolvedValue({ ok: false, reason: "session" });
+    await openPlaceWithFix();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+    await fireEvent.press(routeSection().getByRole("button", { name: "Sign in" }));
+
+    expect(mockClearSession).toHaveBeenCalled();
+  });
+
+  it("keeps only the answer of the newest mode", async () => {
+    let answerWalk: (value: unknown) => void = () => undefined;
+    mockRequestRoute
+      .mockReturnValueOnce(new Promise((resolve) => (answerWalk = resolve)))
+      .mockResolvedValueOnce({ ok: true, route: DRIVE_ROUTE });
+    await openPlaceWithFix();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+    });
+    expect(screen.getByText("Drawing the route…")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Car" }));
+    await act(async () => answerWalk({ ok: true, route: WALK_ROUTE }));
+
+    expect(screen.getByText("By car · no live traffic")).toBeTruthy();
+    expect(screen.queryByText("On foot · path suggested by Google")).toBeNull();
+  });
+
+  it("removes the line when the sheet closes, also for a late answer", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    mockRequestRoute.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await openPlaceWithFix();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+    });
+    await fireEvent.press(within(screen.getByTestId("location-sheet")).getByRole("button", { name: "Close" }));
+    await act(async () => answer({ ok: true, route: WALK_ROUTE }));
+    expect(mockMapProps.current.polylines).toEqual([]);
+
+    await act(async () => mockMapProps.current.onMarkerClick({ id: "1" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+    expect(mockMapProps.current.polylines).toHaveLength(1);
+    await act(async () => mockMapProps.current.onMarkerClick({ id: "2" }));
+    expect(mockMapProps.current.polylines).toEqual([]);
+    expect(screen.getByRole("button", { name: "Draw route" })).toBeTruthy();
+  });
+
+  it("opens the privacy policy from the notice", async () => {
+    await openPlaceWithFix();
+
+    await fireEvent.press(routeSection().getByRole("link", { name: "Privacy Policy" }));
+
+    expect(mockOpenBrowser).toHaveBeenCalledWith(expect.stringMatching(/\/en\/privacy$/), {
+      controlsColor: color.action.default,
+    });
+  });
+
+  it("speaks Portuguese and sends the Portuguese locale", async () => {
+    mockLocales.current = [{ languageCode: "pt" }];
+    mockRequestRoute.mockResolvedValue({ ok: true, route: DRIVE_ROUTE });
+    await openPlaceWithFix();
+
+    expect(screen.getByRole("header", { name: "Como chegar" })).toBeTruthy();
+    expect(screen.getByText("Para traçar a rota, enviamos a sua posição ao Google.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Carro" }));
+
+    expect(mockRequestRoute).toHaveBeenCalledWith(expect.anything(), 1, "drive", "pt-BR");
+    expect(screen.getByText("5 min · 3,6 km")).toBeTruthy();
+    expect(screen.getByText("De carro · sem trânsito em tempo real")).toBeTruthy();
   });
 });
