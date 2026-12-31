@@ -4,12 +4,12 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from 'expo-status-bar';
 import { useFonts, Shrikhand_400Regular } from "@expo-google-fonts/shrikhand";
-import {
-  Montserrat_400Regular,
-  Montserrat_500Medium,
-  Montserrat_600SemiBold,
-  Montserrat_700Bold,
-} from "@expo-google-fonts/montserrat";
+// The index of the Montserrat package requires all 18 font files, and Metro
+// bundles every file that a module requires. The app uses 4 weights.
+import Montserrat_400Regular from "@expo-google-fonts/montserrat/Montserrat_400Regular.ttf";
+import Montserrat_500Medium from "@expo-google-fonts/montserrat/Montserrat_500Medium.ttf";
+import Montserrat_600SemiBold from "@expo-google-fonts/montserrat/Montserrat_600SemiBold.ttf";
+import Montserrat_700Bold from "@expo-google-fonts/montserrat/Montserrat_700Bold.ttf";
 import { PreferencesProvider } from "@contexts/preferences";
 import { UsabilityProvider } from "@contexts/usability";
 import { AuthenticationProvider } from "@contexts/authentication";

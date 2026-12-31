@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
-import { EyeOff, Lock } from "lucide-react-native";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import Lock from "lucide-react-native/icons/lock";
 
 import type { AchievementItem } from "@hooks/useAchievements";
 import { useI18n } from "@i18n/index";

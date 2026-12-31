@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import {
-  Bus,
-  Car,
-  Footprints,
-  KeyRound,
-  MapPinOff,
-  Route as RouteIcon,
-  Ship,
-  TrainFront,
-  TramFront,
-  type LucideIcon,
-} from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
+import Bus from "lucide-react-native/icons/bus";
+import Car from "lucide-react-native/icons/car";
+import Footprints from "lucide-react-native/icons/footprints";
+import KeyRound from "lucide-react-native/icons/key-round";
+import MapPinOff from "lucide-react-native/icons/map-pin-off";
+import RouteIcon from "lucide-react-native/icons/route";
+import Ship from "lucide-react-native/icons/ship";
+import TrainFront from "lucide-react-native/icons/train-front";
+import TramFront from "lucide-react-native/icons/tram-front";
 
 import { Button } from "@components/ui/Button";
 import { InlineAlert } from "@components/ui/InlineAlert";

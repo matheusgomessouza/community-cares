@@ -11,16 +11,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
-import {
-  BadgeCheck,
-  CircleAlert,
-  Globe,
-  HandHeart,
-  Heart,
-  Map,
-  ShieldExclamationPoint,
-  type LucideIcon,
-} from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
+import BadgeCheck from "lucide-react-native/icons/badge-check";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import Globe from "lucide-react-native/icons/globe";
+import HandHeart from "lucide-react-native/icons/hand-heart";
+import Heart from "lucide-react-native/icons/heart";
+import Map from "lucide-react-native/icons/map";
+import ShieldExclamationPoint from "lucide-react-native/icons/shield-exclamation-point";
 
 import { ChatBubble } from "@components/ui/ChatBubble";
 import { Composer } from "@components/ui/Composer";

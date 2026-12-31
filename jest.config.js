@@ -11,6 +11,7 @@ module.exports = {
     "^@(components|services|contexts|hooks|interfaces|theme|i18n|constants)/(.*)$": "<rootDir>/src/$1/$2",
     // The "react-native" entry of lucide is an .mjs bundle that babel-jest skips.
     "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",
+    "^lucide-react-native/icons/(.*)$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js",
   },
   transformIgnorePatterns: [
     "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg)",

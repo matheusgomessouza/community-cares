@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
-import { CircleAlert } from "lucide-react-native";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 
 import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
 import { useTheme, useThemedStyles } from "@theme/useTheme";

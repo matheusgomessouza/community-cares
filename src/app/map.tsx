@@ -16,7 +16,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
-import { LocateFixed, MapPin as MapPinIcon, MapPinOff, Phone, SlidersHorizontal } from "lucide-react-native";
+import LocateFixed from "lucide-react-native/icons/locate-fixed";
+import MapPinIcon from "lucide-react-native/icons/map-pin";
+import MapPinOff from "lucide-react-native/icons/map-pin-off";
+import Phone from "lucide-react-native/icons/phone";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 
 import UsabilityContext from "@contexts/usability";
 import AuthenticationContext from "@contexts/authentication";

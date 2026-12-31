@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
-import { Trophy } from "lucide-react-native";
+import Trophy from "lucide-react-native/icons/trophy";
 
 import { ACHIEVEMENT_LOOK, isAchievementId } from "@constants/achievements";
 import type { UnlockedAchievement } from "@services/community-cares";

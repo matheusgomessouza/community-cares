@@ -2,7 +2,12 @@ import { useContext, useState } from "react";
 import { router } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AtSign, CircleHelp, EyeOff, MapPin, Medal, Trophy } from "lucide-react-native";
+import AtSign from "lucide-react-native/icons/at-sign";
+import CircleHelp from "lucide-react-native/icons/circle-question-mark";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import MapPin from "lucide-react-native/icons/map-pin";
+import Medal from "lucide-react-native/icons/medal";
+import Trophy from "lucide-react-native/icons/trophy";
 
 import AuthenticationContext from "@contexts/authentication";
 import { clearSession, getRefreshToken, SessionExpiredError } from "@services/session";

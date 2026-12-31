@@ -1,7 +1,9 @@
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CircleAlert, LogIn, Trophy } from "lucide-react-native";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import LogIn from "lucide-react-native/icons/log-in";
+import Trophy from "lucide-react-native/icons/trophy";
 
 import { AchievementRow } from "@components/AchievementRow";
 import { InlineAlert } from "@components/ui/InlineAlert";

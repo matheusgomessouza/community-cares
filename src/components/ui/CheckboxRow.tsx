@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Check, type LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
+import Check from "lucide-react-native/icons/check";
 
 import { font, fontSize, space, type ColorPalette } from "@theme/tokens";
 import { useTheme, useThemedStyles } from "@theme/useTheme";

@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Settings } from "lucide-react-native";
+import Settings from "lucide-react-native/icons/settings";
 
 import PreferencesContext from "@contexts/preferences";
 import { SectionTitle } from "@components/ui/SectionTitle";

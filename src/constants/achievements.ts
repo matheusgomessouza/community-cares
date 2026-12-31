@@ -1,16 +1,14 @@
-import {
-  BriefcaseMedical,
-  CalendarCheck,
-  CalendarHeart,
-  DoorOpen,
-  Footprints,
-  Handshake,
-  HousePlus,
-  MapPinned,
-  Signpost,
-  Utensils,
-  type LucideIcon,
-} from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
+import BriefcaseMedical from "lucide-react-native/icons/briefcase-medical";
+import CalendarCheck from "lucide-react-native/icons/calendar-check";
+import CalendarHeart from "lucide-react-native/icons/calendar-heart";
+import DoorOpen from "lucide-react-native/icons/door-open";
+import Footprints from "lucide-react-native/icons/footprints";
+import Handshake from "lucide-react-native/icons/handshake";
+import HousePlus from "lucide-react-native/icons/house-plus";
+import MapPinned from "lucide-react-native/icons/map-pinned";
+import Signpost from "lucide-react-native/icons/signpost";
+import Utensils from "lucide-react-native/icons/utensils";
 
 import type { MessageKey } from "@i18n/index";
 
