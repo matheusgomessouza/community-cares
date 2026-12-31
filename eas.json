@@ -6,15 +6,18 @@
   "build": {
     "development": {
       "developmentClient": true,
+      "environment": "development",
       "distribution": "internal"
     },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "env": {
         "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,x86_64"
       }
     },
     "production": {
+      "environment": "production",
       "autoIncrement": true
     }
   },
