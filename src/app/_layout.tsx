@@ -10,6 +10,7 @@ import {
   Montserrat_600SemiBold,
   Montserrat_700Bold,
 } from "@expo-google-fonts/montserrat";
+import { PreferencesProvider } from "@contexts/preferences";
 import { UsabilityProvider } from "@contexts/usability";
 import { AuthenticationProvider } from "@contexts/authentication";
 import LaunchContext from "@contexts/launch";
@@ -45,39 +46,41 @@ export default function App() {
   }
 
   return (
-    <LaunchContext.Provider value={launch}>
-      <AuthenticationProvider>
-        <UsabilityProvider>
-          {/* The app has only a light theme. With "auto", a phone in dark mode
-              draws white icons on the light screens. */}
-          <StatusBar style="dark" />
-          {/* Only the launch screen is open to screen readers while it shows:
-              the first route draws under it, and TalkBack would focus it first. */}
-          <View
-            style={styles.app}
-            importantForAccessibility={launchShown ? "no-hide-descendants" : "auto"}
-            accessibilityElementsHidden={launchShown}
-          >
-            <Stack
-              screenOptions={{
-                headerShown: false,
-              }}
+    <PreferencesProvider>
+      <LaunchContext.Provider value={launch}>
+        <AuthenticationProvider>
+          <UsabilityProvider>
+            {/* The app has only a light theme. With "auto", a phone in dark mode
+                draws white icons on the light screens. */}
+            <StatusBar style="dark" />
+            {/* Only the launch screen is open to screen readers while it shows:
+                the first route draws under it, and TalkBack would focus it first. */}
+            <View
+              style={styles.app}
+              importantForAccessibility={launchShown ? "no-hide-descendants" : "auto"}
+              accessibilityElementsHidden={launchShown}
             >
-              <Stack.Screen name="signin" />
-              <Stack.Screen name="map" />
-              <Stack.Screen name="profile" />
-              <Stack.Screen name="achievements" />
-              <Stack.Screen name="ranking" />
-              <Stack.Screen name="assistant" />
-            </Stack>
-            <AchievementToastHost />
-          </View>
-          {launchShown && (
-            <LaunchSplash ready={launchReady} onHidden={hideLaunch} onLayout={hideNativeSplash} />
-          )}
-        </UsabilityProvider>
-      </AuthenticationProvider>
-    </LaunchContext.Provider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                }}
+              >
+                <Stack.Screen name="signin" />
+                <Stack.Screen name="map" />
+                <Stack.Screen name="profile" />
+                <Stack.Screen name="achievements" />
+                <Stack.Screen name="ranking" />
+                <Stack.Screen name="assistant" />
+              </Stack>
+              <AchievementToastHost />
+            </View>
+            {launchShown && (
+              <LaunchSplash ready={launchReady} onHidden={hideLaunch} onLayout={hideNativeSplash} />
+            )}
+          </UsabilityProvider>
+        </AuthenticationProvider>
+      </LaunchContext.Provider>
+    </PreferencesProvider>
   );
 }
 

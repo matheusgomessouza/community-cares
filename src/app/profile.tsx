@@ -2,7 +2,7 @@ import { useContext, useState } from "react";
 import { router } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AtSign, CircleHelp, EyeOff, MapPin, Medal, Trophy, type LucideIcon } from "lucide-react-native";
+import { AtSign, CircleHelp, EyeOff, MapPin, Medal, Trophy } from "lucide-react-native";
 
 import AuthenticationContext from "@contexts/authentication";
 import { clearSession, getRefreshToken, SessionExpiredError } from "@services/session";
@@ -10,9 +10,11 @@ import * as Services from "@services/index";
 import { Avatar } from "@components/ui/Avatar";
 import { Button } from "@components/ui/Button";
 import { LeaveRankingDialog } from "@components/LeaveRankingDialog";
+import { PreferencesSection } from "@components/PreferencesSection";
 import { Dialog } from "@components/ui/Dialog";
 import { IconButton, iconColor, iconSize } from "@components/ui/IconButton";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { SectionTitle } from "@components/ui/SectionTitle";
 import { Skeleton, SkeletonBox } from "@components/ui/Skeleton";
 import { useAchievements } from "@hooks/useAchievements";
 import { monthName, useRanking } from "@hooks/useRanking";
@@ -22,17 +24,6 @@ import { appEvents } from "@services/events";
 import { openLegalDocument } from "@services/legal";
 import { showSignIn } from "@services/navigation";
 import { color, font, fontSize, radius, space } from "@theme/tokens";
-
-function SectionTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
-  return (
-    <View style={styles.sectionTitleRow}>
-      <Icon size={20} color={color.action.default} />
-      <Text style={styles.sectionTitle} accessibilityRole="header">
-        {title}
-      </Text>
-    </View>
-  );
-}
 
 // The app asks the server to revoke the token before it deletes the session.
 // If the app closes during the wait, the person is still signed in and can sign
@@ -320,6 +311,8 @@ export default function ProfileScreen() {
           )}
         </View>
 
+        <PreferencesSection />
+
         <View testID="legal-links" style={styles.legalLinks}>
           <Pressable
             onPress={() => openLegalDocument(locale, "privacy")}
@@ -438,16 +431,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: space[2],
-  },
-  sectionTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-  },
-  sectionTitle: {
-    fontFamily: font.bold,
-    fontSize: fontSize.body,
-    color: color.text.primary,
   },
   sectionMeta: {
     fontFamily: font.regular,

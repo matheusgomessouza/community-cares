@@ -388,6 +388,15 @@ describe("Profile screen", () => {
     expect(screen.getByText("Ana Souza")).toBeTruthy();
   });
 
+  it("shows the language and theme choices, both on Automatic", async () => {
+    await renderProfile();
+
+    expect(screen.getByRole("header", { name: "Preferences" })).toBeOnTheScreen();
+    for (const group of ["preferences-language", "preferences-theme"]) {
+      expect(within(screen.getByTestId(group)).getByRole("radio", { name: "Automatic" })).toBeChecked();
+    }
+  });
+
   it("shows no sample activity or impact numbers (ADR-002)", async () => {
     await renderProfile();
 

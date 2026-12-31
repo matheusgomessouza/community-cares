@@ -35,6 +35,7 @@ export const color = {
     sunken: neutral[100],
     brandTint: brand[50],
     inverse: neutral[900],
+    selected: neutral[0],
   },
   border: {
     default: neutral[200],
@@ -69,6 +70,56 @@ export const color = {
     launchTile: "#FFFFFF24",
   },
 } as const;
+
+type Palette<T> = { [K in keyof T]: T[K] extends string ? string : Palette<T[K]> };
+export type ColorPalette = Palette<typeof color>;
+
+// The dark theme keeps every token name, so a screen asks for the token and the
+// theme picks the value. Raised surfaces are lighter than the canvas, as a dark
+// theme shows depth with light and not with shadow. "selected" is its own token
+// because in the dark theme a raised option is darker than the sunken track.
+export const darkColor: ColorPalette = {
+  surface: {
+    canvas: neutral[900],
+    raised: "#262019",
+    sunken: neutral[800],
+    brandTint: "#3A2414",
+    inverse: "#4A3F36",
+    selected: "#4A3F36",
+  },
+  border: {
+    default: "#3D342C",
+    strong: neutral[500],
+    focus: brand[400],
+  },
+  text: {
+    primary: neutral[100],
+    secondary: neutral[400],
+    disabled: neutral[600],
+    onAction: neutral[900],
+    onInverse: neutral[100],
+  },
+  action: {
+    default: brand[400],
+    hover: brand[300],
+    pressed: brand[200],
+    subtle: "#3A2414",
+  },
+  status: {
+    success: { default: "#4ADE80", subtle: "#12261A", onSubtle: "#86EFAC" },
+    warning: { default: "#FBBF24", subtle: "#2B2110", onSubtle: "#FCD34D" },
+    danger: { default: "#F87171", subtle: "#2E1515", onSubtle: "#FCA5A5" },
+    info: { default: "#60A5FA", subtle: "#14203A", onSubtle: "#93C5FD" },
+  },
+  overlay: {
+    dialog: "#00000099",
+    sheet: "#00000080",
+    statusBar: "#1A1512CC",
+    pinShadow: "#00000066",
+    shadow: "#000000",
+    launchTile: "#FFFFFF24",
+  },
+};
 
 export const space = {
   1: 4,

@@ -1,5 +1,7 @@
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { useLocales, type Locale as DeviceLocale } from "expo-localization";
+
+import PreferencesContext from "@contexts/preferences";
 
 import { en, type MessageKey } from "./en";
 import { ptBR } from "./pt-BR";
@@ -38,7 +40,8 @@ export function translate(
 
 export function useI18n() {
   const deviceLocales = useLocales();
-  const locale = resolveLocale(deviceLocales);
+  const { language } = useContext(PreferencesContext);
+  const locale = language === "auto" ? resolveLocale(deviceLocales) : language;
   return useMemo(
     () => ({
       locale,
