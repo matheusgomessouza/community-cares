@@ -2,7 +2,10 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CircleAlert, Info, LogIn, Users } from "lucide-react-native";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
+import Info from "lucide-react-native/icons/info";
+import LogIn from "lucide-react-native/icons/log-in";
+import Users from "lucide-react-native/icons/users";
 
 import { LeaveRankingDialog } from "@components/LeaveRankingDialog";
 import { RankingRow } from "@components/RankingRow";

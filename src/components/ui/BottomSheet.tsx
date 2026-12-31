@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
-import { X } from "lucide-react-native";
+import X from "lucide-react-native/icons/x";
 
 import { useI18n } from "@i18n/index";
 import { font, fontSize, radius, shadow, space, type ColorPalette } from "@theme/tokens";

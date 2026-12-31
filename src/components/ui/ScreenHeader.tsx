@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { ChevronLeft } from "lucide-react-native";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
 
 import { useI18n } from "@i18n/index";
 import { font, fontSize, space, type ColorPalette } from "@theme/tokens";

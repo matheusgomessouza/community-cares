@@ -9,7 +9,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Loader } from "lucide-react-native";
+import Loader from "lucide-react-native/icons/loader";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

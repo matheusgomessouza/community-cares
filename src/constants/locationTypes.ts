@@ -1,4 +1,8 @@
-import { Cross, HandHeart, House, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
+import Cross from "lucide-react-native/icons/cross";
+import HandHeart from "lucide-react-native/icons/hand-heart";
+import House from "lucide-react-native/icons/house";
+import UtensilsCrossed from "lucide-react-native/icons/utensils-crossed";
 
 import type { MessageKey } from "@i18n/index";
 

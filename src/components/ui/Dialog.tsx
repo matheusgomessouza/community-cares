@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { AccessibilityInfo, Modal, StyleSheet, Text, View } from "react-native";
-import { CircleAlert } from "lucide-react-native";
+import CircleAlert from "lucide-react-native/icons/circle-exclamation-point";
 import { useReducedMotion } from "react-native-reanimated";
 
 import { font, fontSize, radius, shadow, space, type ColorPalette } from "@theme/tokens";

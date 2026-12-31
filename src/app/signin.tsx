@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
 import { makeRedirectUri, useAuthRequest } from "expo-auth-session";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import { UserCheck } from "lucide-react-native";
+import UserCheck from "lucide-react-native/icons/user-check";
 
 import AuthenticationContext from "@contexts/authentication";
 import { GITHUB_SCOPES } from "@services/github-auth";
