@@ -301,19 +301,26 @@ export default function MapScreen() {
     tintColor: String(loc.id) === selectedId ? color.action.pressed : color.action.default,
   }));
 
-  // The sheet grows when the route arrives, so the camera fits again when
-  // the sheet height changes.
+  // The route starts on the street, so the pin of the place can sit outside
+  // the line. The camera fits both, and the margins leave room for the pin,
+  // which stands above its point. The sheet grows when the route arrives, so
+  // the camera fits again when the sheet height changes.
+  const placeLatitude = selected ? parseFloat(selected.coords.latitude) : NaN;
+  const placeLongitude = selected ? parseFloat(selected.coords.longitude) : NaN;
   useEffect(() => {
     if (!route) return;
-    const camera = fitRoute(route.path, {
+    const points = Number.isFinite(placeLatitude + placeLongitude)
+      ? [...route.path, { latitude: placeLatitude, longitude: placeLongitude }]
+      : route.path;
+    const camera = fitRoute(points, {
       width,
       height,
-      top: insets.top + space[2] + TOP_BAR_HEIGHT,
+      top: insets.top + space[2] + TOP_BAR_HEIGHT + PIN_HEIGHT,
       bottom: sheetHeight,
-      padding: space[6],
+      padding: space[10],
     });
     moveCamera(camera.latitude, camera.longitude, camera.zoom);
-  }, [route, sheetHeight, width, height]);
+  }, [route, sheetHeight, width, height, placeLatitude, placeLongitude]);
 
   const routeLines = route
     ? [{ id: "route", coordinates: route.path, color: color.action.default, width: routeWidth() }]
@@ -512,6 +519,8 @@ export default function MapScreen() {
 }
 
 const TOP_BAR_HEIGHT = 56;
+// The selected pin image is 156 × 180 px, about 60 points high on a 3x screen.
+const PIN_HEIGHT = 60;
 const ROUTE_WIDTH = 6;
 
 // expo-maps passes the width to the Google map in pixels and to the Apple map

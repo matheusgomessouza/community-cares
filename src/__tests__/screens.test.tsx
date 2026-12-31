@@ -2133,6 +2133,20 @@ describe("Route to a place", () => {
     expect(after.coordinates.latitude).toBeLessThan(before.coordinates.latitude);
   });
 
+  it("fits the pin of the place when the line starts on another street", async () => {
+    const street = [
+      { latitude: -26.93, longitude: -49.09 },
+      { latitude: -26.92, longitude: -49.08 },
+    ];
+    mockRequestRoute.mockResolvedValue({ ok: true, route: { ...WALK_ROUTE, path: street } });
+    await openPlaceWithFix();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Draw route" }));
+
+    const camera = mockSetCameraPosition.mock.calls.at(-1)?.[0];
+    expect(camera.coordinates.longitude).toBeCloseTo(-49.075, 3);
+  });
+
   it("draws the Android line 6 points wide in pixels", async () => {
     const os = jest.replaceProperty(Platform, "OS", "android");
     const ratio = jest.spyOn(PixelRatio, "getPixelSizeForLayoutSize").mockReturnValue(21);
