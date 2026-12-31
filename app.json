@@ -14,7 +14,13 @@
     "ios": {
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
       }
+    },
+    "locales": {
+      "pt": "./locales/pt.json"
     },
     "android": {
       "config": {
@@ -30,6 +36,11 @@
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "plugins": [
@@ -40,7 +51,15 @@
         "expo-maps",
         {
           "requestLocationPermission": true,
-          "locationPermission": "Allow $(PRODUCT_NAME) to use your location"
+          "locationPermission": "Community Cares uses your location to show where you are on the map. When you ask for a route, the app sends your position to Google to draw it."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Community Cares uses your location to show where you are on the map. When you ask for a route, the app sends your position to Google to draw it.",
+          "locationAlwaysAndWhenInUsePermission": "Community Cares uses your location to show where you are on the map. When you ask for a route, the app sends your position to Google to draw it.",
+          "locationAlwaysPermission": "Community Cares uses your location to show where you are on the map. When you ask for a route, the app sends your position to Google to draw it."
         }
       ],
       "expo-web-browser",

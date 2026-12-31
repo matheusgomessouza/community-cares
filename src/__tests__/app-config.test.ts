@@ -139,3 +139,68 @@ describe("native splash", () => {
     expect(topLeftHex(image)).toBe(background);
   });
 });
+
+function plugin(name: string) {
+  const entry = appJson.expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === name);
+  return entry[1];
+}
+
+// iOS shows these texts in the permission dialog, and the App Store review
+// refuses a generic text. expo-location also writes the "Always" keys,
+// because its binary has the background request: a key left out fails the
+// upload, so every key gets the same text.
+describe("location permission text", () => {
+  const english = [
+    plugin("expo-maps").locationPermission,
+    plugin("expo-location").locationWhenInUsePermission,
+    plugin("expo-location").locationAlwaysAndWhenInUsePermission,
+    plugin("expo-location").locationAlwaysPermission,
+  ];
+  const portuguese = JSON.parse(fs.readFileSync(path.join(root, appJson.expo.locales.pt), "utf8")).ios;
+
+  it("gives every iOS location key the same text about the map and the route", () => {
+    expect(new Set(english).size).toBe(1);
+    expect(english[0]).toMatch(/map/);
+    expect(english[0]).toMatch(/route/);
+    expect(english[0]).toMatch(/Google/);
+  });
+
+  it("translates the 3 keys for a phone in Portuguese", () => {
+    expect(appJson.expo.ios.infoPlist.CFBundleAllowMixedLocalizations).toBe(true);
+    expect(Object.keys(portuguese).sort()).toEqual([
+      "NSLocationAlwaysAndWhenInUseUsageDescription",
+      "NSLocationAlwaysUsageDescription",
+      "NSLocationWhenInUseUsageDescription",
+    ]);
+    const text = new Set(Object.values(portuguese));
+    expect(text.size).toBe(1);
+    expect([...text][0]).toMatch(/mapa.*rota.*Google/);
+  });
+});
+
+// The Expo template adds the overlay and the storage permissions. The app uses
+// neither, and the store page lists each permission of the bundle.
+describe("Android permissions", () => {
+  it("asks only for the location and removes the template permissions", () => {
+    expect(appJson.expo.android.permissions).toEqual([
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_FINE_LOCATION",
+    ]);
+    expect(appJson.expo.android.blockedPermissions).toEqual([
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ]);
+  });
+});
+
+// Without the field, EAS picks the environment from the distribution. A
+// profile that changes its distribution would then build without the
+// EXPO_PUBLIC_ values, and src/env.ts stops the app at launch.
+describe("EAS build profiles", () => {
+  const eas = JSON.parse(fs.readFileSync(path.join(root, "eas.json"), "utf8"));
+
+  it.each(["development", "preview", "production"])("reads the %s variables", (profile) => {
+    expect(eas.build[profile].environment).toBe(profile);
+  });
+});

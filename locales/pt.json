@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "O Community Cares usa a sua localização para mostrar onde você está no mapa. Quando você pede uma rota, o app envia a sua posição ao Google para traçá-la.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "O Community Cares usa a sua localização para mostrar onde você está no mapa. Quando você pede uma rota, o app envia a sua posição ao Google para traçá-la.",
+    "NSLocationAlwaysUsageDescription": "O Community Cares usa a sua localização para mostrar onde você está no mapa. Quando você pede uma rota, o app envia a sua posição ao Google para traçá-la."
+  }
+}
