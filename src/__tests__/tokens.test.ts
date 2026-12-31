@@ -21,6 +21,7 @@ const textPairs = (color: ColorPalette): Array<[string, string, string]> => [
   ["action on brand tint", color.action.default, color.surface.brandTint],
   ["placeholder on disabled box", color.text.secondary, color.surface.sunken],
   ["user bubble", color.text.primary, color.surface.brandTint],
+  ["hero body on brand tint", color.text.onBrandTint, color.surface.brandTint],
   ["danger text on danger", color.status.danger.onSubtle, color.status.danger.subtle],
   ["on-action on action", color.text.onAction, color.action.default],
   ["on-action on pressed", color.text.onAction, color.action.pressed],

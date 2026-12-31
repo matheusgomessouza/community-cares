@@ -6,9 +6,12 @@ import {
   type LocationType,
 } from "@constants/locationTypes";
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, radius } from "@theme/tokens";
+import { font, fontSize, radius, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 export function TypeBadge({ type }: { type: LocationType }) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const Icon = LOCATION_TYPE_ICON[type];
 
@@ -20,7 +23,7 @@ export function TypeBadge({ type }: { type: LocationType }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   badge: {
     alignSelf: "flex-start",
     minHeight: 26,

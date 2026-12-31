@@ -30,7 +30,8 @@ import { SuggestionChip } from "@components/ui/SuggestionChip";
 import { useSignedIn } from "@hooks/useSignedIn";
 import { useI18n, type MessageKey } from "@i18n/index";
 import { assistantClient, QUESTION_MAX_LENGTH, type AssistantReply } from "@services/assistant";
-import { color, font, fontSize, space } from "@theme/tokens";
+import { font, fontSize, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 const COMMON_QUESTIONS: Array<{ id: string; Icon: LucideIcon }> = [
   { id: "find", Icon: Map },
@@ -52,6 +53,8 @@ interface Failure {
 }
 
 export default function QuestionsAndAnswersScreen() {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t, locale } = useI18n();
   const reduceMotion = useReducedMotion();
   const signedIn = useSignedIn();
@@ -223,7 +226,7 @@ export default function QuestionsAndAnswersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: color.surface.canvas,

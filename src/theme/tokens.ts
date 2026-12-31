@@ -36,9 +36,11 @@ export const color = {
     brandTint: brand[50],
     inverse: neutral[900],
     selected: neutral[0],
+    pressed: neutral[200],
   },
   border: {
     default: neutral[200],
+    subtle: neutral[300],
     strong: neutral[500],
     focus: brand[700],
   },
@@ -48,6 +50,7 @@ export const color = {
     disabled: neutral[400],
     onAction: neutral[0],
     onInverse: neutral[100],
+    onBrandTint: neutral[800],
   },
   action: {
     default: brand[700],
@@ -86,9 +89,11 @@ export const darkColor: ColorPalette = {
     brandTint: "#3A2414",
     inverse: "#4A3F36",
     selected: "#4A3F36",
+    pressed: "#3D342C",
   },
   border: {
     default: "#3D342C",
+    subtle: neutral[700],
     strong: neutral[500],
     focus: brand[400],
   },
@@ -98,6 +103,7 @@ export const darkColor: ColorPalette = {
     disabled: neutral[600],
     onAction: neutral[900],
     onInverse: neutral[100],
+    onBrandTint: neutral[300],
   },
   action: {
     default: brand[400],
@@ -167,12 +173,13 @@ export const motion = {
   slow: 280,
 } as const;
 
-export const shadow = {
-  shadowColor: color.overlay.shadow,
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.15,
-  shadowRadius: 12,
-  elevation: 6,
-} as const;
+export const shadow = (palette: ColorPalette) =>
+  ({
+    shadowColor: palette.overlay.shadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 6,
+  }) as const;
 
 export const touchTarget = 44;

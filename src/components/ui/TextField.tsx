@@ -2,7 +2,8 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { CircleAlert } from "lucide-react-native";
 
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 interface TextFieldProps
   extends Pick<
@@ -24,6 +25,8 @@ export function TextField({
   testID,
   ...input
 }: TextFieldProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
@@ -59,7 +62,7 @@ export function TextField({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   field: {
     gap: space[1],
   },

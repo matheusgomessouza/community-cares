@@ -7,9 +7,11 @@ import { SectionTitle } from "@components/ui/SectionTitle";
 import { SegmentedControl } from "@components/ui/SegmentedControl";
 import { useI18n } from "@i18n/index";
 import type { LanguagePreference, ThemePreference } from "@services/preferences";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 
 export function PreferencesSection() {
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const { language, theme, setLanguage, setTheme } = useContext(PreferencesContext);
 
@@ -54,7 +56,7 @@ export function PreferencesSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   section: {
     gap: space[3],
   },

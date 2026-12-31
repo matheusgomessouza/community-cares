@@ -36,7 +36,9 @@ All colors come from `src/theme/tokens.ts`. A screen never uses a hex value.
 | `surface.brandTint` | `#FFF7F0` | Sign-in background, avatar, type badge |
 | `surface.inverse` | `#1A1512` | Dark band |
 | `surface.selected` | `#FFFFFF` | Selected option of a segmented control |
+| `surface.pressed` | `#E4DCD4` | Pressed fill of a secondary button, an icon button and a chip |
 | `border.default` | `#E4DCD4` | Card borders, dividers |
+| `border.subtle` | `#D0C5BA` | Chip border, sheet handle, disabled secondary button border |
 | `border.strong` | `#8C7F73` | Secondary button and input borders (3.89:1) |
 | `border.focus` | `#C2410C` | Focus ring |
 | `text.primary` | `#1A1512` | Titles and body (18.10:1) |
@@ -44,6 +46,7 @@ All colors come from `src/theme/tokens.ts`. A screen never uses a hex value.
 | `text.disabled` | `#AD9F92` | Disabled labels only |
 | `text.onAction` | `#FFFFFF` | Text on `action.default` (5.18:1) |
 | `text.onInverse` | `#F2EDE8` | Text on `surface.inverse` (15.57:1): the toast body |
+| `text.onBrandTint` | `#2E2620` | Sign-in hero body on `surface.brandTint` (14.01:1) |
 | `action.default` | `#C2410C` | Primary buttons, links, pins |
 | `action.pressed` | `#7C2D12` | Pressed primary button |
 | `action.subtle` | `#FEEBD9` | Chip background |
@@ -77,12 +80,14 @@ stay the same in both themes.
 | `surface.sunken` | `#2E2620` | — |
 | `surface.brandTint`, `action.subtle` | `#3A2414` | `text.primary` 12.52:1 |
 | `surface.selected`, `surface.inverse` | `#4A3F36` | `text.primary` 8.78:1, `brand.300` 6.01:1 |
-| `border.default` | `#3D342C` | — |
+| `surface.pressed`, `border.default` | `#3D342C` | — |
+| `border.subtle` | `#574B41` | — |
 | `border.strong` | `#8C7F73` | 4.14:1 on `surface.raised` |
 | `border.focus` | `#F79C4B` | — |
 | `text.primary`, `text.onInverse` | `#F2EDE8` | 15.57:1 on `surface.canvas` |
 | `text.secondary` | `#AD9F92` | 6.26:1 on `surface.raised`, 5.76:1 on `surface.sunken` |
 | `text.disabled` | `#756A5E` | Disabled labels only |
+| `text.onBrandTint` | `#D0C5BA` | 8.58:1 on `surface.brandTint` |
 | `action.default` | `#F79C4B` | 8.46:1 on `surface.canvas` |
 | `action.hover` / `action.pressed` | `#FBB97F` / `#FDD5B0` | — |
 | `text.onAction` | `#1A1512` | 8.46:1 on `action.default` |
@@ -297,9 +302,16 @@ The app opens in 3 steps:
 - Design width 360. Layouts stretch from 320 to 480 wide; content never
   overflows horizontally.
 - Respect safe areas (status bar, gesture bar, notches).
-- The app has only a light theme, also when the phone is in dark mode. The
-  status bar icons are dark on every screen. Only the launch screen has its
-  own dark variant and light status bar icons.
+- The theme comes from the "Theme" preference on the profile. "Automatic"
+  follows the phone. Every screen, sheet, dialog and toast reads its colors
+  from the theme, and no screen uses a fixed light color.
+- The status bar icons follow the theme: dark icons on the light theme, light
+  icons on the dark theme. The phone setting does not change them.
+- The map follows the theme: the dark theme shows the dark map style. The pin
+  in the sign-in drawing keeps the light colors, as the map pins do.
+- The launch screen follows the phone and not the preference, because it
+  continues the native splash, and the system draws that splash before the app
+  reads the preference. Its status bar icons are light in both variants.
 - Sheets never cover more than 90 % of the screen height and scroll inside.
 
 ## Out of scope for this file

@@ -9,12 +9,15 @@ import type { UnlockedAchievement } from "@services/community-cares";
 import { appEvents } from "@services/events";
 import { useToastOffset } from "@services/toast-offset";
 import { useI18n } from "@i18n/index";
-import { brand, color, font, fontSize, motion, radius, shadow, space } from "@theme/tokens";
+import { brand, font, fontSize, motion, radius, shadow, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 // 02 Components, C10 Feedback: a toast leaves by itself after 6 s.
 export const TOAST_DURATION_MS = 6_000;
 
 export function AchievementToastHost() {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const sheetHeight = useToastOffset();
@@ -101,7 +104,7 @@ export function AchievementToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   layer: {
     position: "absolute",
     left: space[4],
@@ -118,7 +121,7 @@ const styles = StyleSheet.create({
     padding: space[3],
     borderRadius: radius.lg,
     backgroundColor: color.surface.inverse,
-    ...shadow,
+    ...shadow(color),
   },
   iconCircle: {
     width: 40,

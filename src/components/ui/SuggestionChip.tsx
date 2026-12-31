@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 
-import { color, font, fontSize, neutral, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 interface SuggestionChipProps {
   label: string;
@@ -11,6 +12,8 @@ interface SuggestionChipProps {
 }
 
 export function SuggestionChip({ label, Icon, onPress, disabled = false }: SuggestionChipProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -20,7 +23,7 @@ export function SuggestionChip({ label, Icon, onPress, disabled = false }: Sugge
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.chip,
-        pressed && { backgroundColor: neutral[200] },
+        pressed && { backgroundColor: color.surface.pressed },
         disabled && styles.disabled,
       ]}
     >
@@ -30,7 +33,7 @@ export function SuggestionChip({ label, Icon, onPress, disabled = false }: Sugge
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   chip: {
     minHeight: 44,
     flexDirection: "row",
@@ -46,7 +49,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface.raised,
   },
   disabled: {
-    borderColor: neutral[300],
+    borderColor: color.border.subtle,
   },
   label: {
     flexShrink: 1,

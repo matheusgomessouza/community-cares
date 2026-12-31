@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SendHorizontal } from "lucide-react-native";
 
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 interface ComposerProps {
   value: string;
@@ -31,6 +32,8 @@ export function Composer({
   busy = false,
   hint,
 }: ComposerProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState(false);
@@ -84,7 +87,7 @@ export function Composer({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   bar: {
     gap: space[2],
     paddingTop: space[2],

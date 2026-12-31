@@ -3,8 +3,9 @@ import { StyleSheet, Text, View } from "react-native";
 import { ChevronLeft } from "lucide-react-native";
 
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, space } from "@theme/tokens";
-import { IconButton, iconColor, iconSize } from "./IconButton";
+import { font, fontSize, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
+import { IconButton, iconSize } from "./IconButton";
 
 interface ScreenHeaderProps {
   title: string;
@@ -13,12 +14,14 @@ interface ScreenHeaderProps {
 }
 
 export function ScreenHeader({ title, onBack, trailing }: ScreenHeaderProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
 
   return (
     <View style={styles.header}>
       <IconButton accessibilityLabel={t("common.back")} onPress={onBack}>
-        <ChevronLeft size={iconSize} color={iconColor} />
+        <ChevronLeft size={iconSize} color={color.text.primary} />
       </IconButton>
       <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
         {title}
@@ -28,7 +31,7 @@ export function ScreenHeader({ title, onBack, trailing }: ScreenHeaderProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   header: {
     minHeight: 56,
     flexDirection: "row",

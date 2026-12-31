@@ -3,9 +3,12 @@ import { EyeOff, Lock } from "lucide-react-native";
 
 import type { AchievementItem } from "@hooks/useAchievements";
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 export function AchievementRow({ item }: { item: AchievementItem }) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t, formatDate } = useI18n();
   const { Icon } = item.look;
   const unlocked = !!item.unlockedOn;
@@ -64,7 +67,7 @@ export function AchievementRow({ item }: { item: AchievementItem }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   row: {
     flexDirection: "row",
     gap: space[3],

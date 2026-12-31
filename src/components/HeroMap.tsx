@@ -2,7 +2,8 @@ import { StyleSheet, View } from "react-native";
 
 import { MapPin } from "@components/ui/MapPin";
 import type { LocationType } from "@constants/locationTypes";
-import { color, neutral, radius } from "@theme/tokens";
+import { radius, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 
 // Positions copy the "Hero Map" frame of the .pen sign-in screen (312 × 300).
 // The canvas keeps its size and stays centered; the frame color fills the rest.
@@ -26,6 +27,7 @@ const PINS: Array<{ type: LocationType; x: number; y: number }> = [
 ];
 
 export function HeroMap() {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View
       style={styles.frame}
@@ -53,13 +55,13 @@ export function HeroMap() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   frame: {
     flex: 1,
     minHeight: 160,
     borderRadius: radius.xl,
     overflow: "hidden",
-    backgroundColor: neutral[100],
+    backgroundColor: color.surface.sunken,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -96,7 +98,7 @@ const styles = StyleSheet.create({
     top: 126,
     width: 1200,
     height: 12,
-    backgroundColor: neutral[200],
+    backgroundColor: color.border.default,
   },
   avenueVertical: {
     position: "absolute",
@@ -104,6 +106,6 @@ const styles = StyleSheet.create({
     top: -400,
     width: 12,
     height: 1200,
-    backgroundColor: neutral[200],
+    backgroundColor: color.border.default,
   },
 });

@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, radius, space } from "@theme/tokens";
+import { font, fontSize, radius, space, type ColorPalette } from "@theme/tokens";
+import { useThemedStyles } from "@theme/useTheme";
 
 interface RankingRowProps {
   position: number;
@@ -20,6 +21,7 @@ export function RankingRow({
   last = false,
   testID,
 }: RankingRowProps) {
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const podium = position <= 3;
   const params = { position, nickname, points };
@@ -51,7 +53,7 @@ export function RankingRow({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

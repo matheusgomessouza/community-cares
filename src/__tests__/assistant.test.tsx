@@ -3,6 +3,9 @@ import { StyleSheet } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import type { AssistantClient, AssistantReply } from "@services/assistant";
+import PreferencesContext from "@contexts/preferences";
+import { darkColor } from "@theme/tokens";
+import { colorsDrawn, lightColorsDrawn } from "../test-support/theme-colors";
 
 const mockLocales = { current: [{ languageCode: "en" }] };
 jest.mock("expo-localization", () => ({
@@ -382,5 +385,36 @@ describe("Inline alert action", () => {
 
     const target = screen.getByRole("button", { name: "Try again" });
     expect(StyleSheet.flatten(target.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe("Questions and answers in the dark theme", () => {
+  const DARK_PREFERENCES = {
+    language: "auto" as const,
+    theme: "dark" as const,
+    setLanguage: () => undefined,
+    setTheme: () => undefined,
+  };
+
+  it("draws the notice, the chips, both bubbles and the composer with no light-only color", async () => {
+    const reply = deferred();
+    mockClient.current = jest.fn().mockReturnValue(reply.promise);
+    await render(
+      <PreferencesContext.Provider value={DARK_PREFERENCES}>
+        <QuestionsAndAnswersScreen />
+      </PreferencesContext.Provider>
+    );
+    await act(async () => undefined);
+    expect(lightColorsDrawn(screen.toJSON())).toEqual([]);
+
+    await fireEvent.changeText(screen.getByLabelText("Your question"), "Where can I eat?");
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    expect(lightColorsDrawn(screen.toJSON())).toEqual([]);
+
+    await act(async () => reply.resolve({ ok: true, text: "At the Central Kitchen." }));
+
+    const tree = screen.toJSON();
+    expect(lightColorsDrawn(tree)).toEqual([]);
+    expect(colorsDrawn(tree)).toContain(darkColor.surface.brandTint.toUpperCase());
   });
 });

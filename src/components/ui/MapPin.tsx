@@ -3,12 +3,14 @@ import { StyleSheet, View } from "react-native";
 import { LOCATION_TYPE_ICON, type LocationType } from "@constants/locationTypes";
 import { color, radius } from "@theme/tokens";
 
+// The pin keeps the light palette in both themes. The native markers on the map
+// are fixed images, and the sign-in drawing must show the same pin.
 export function MapPin({ type, selected = false }: { type: LocationType; selected?: boolean }) {
   const Icon = LOCATION_TYPE_ICON[type];
   const size = selected ? 52 : 40;
 
   return (
-    <View style={styles.pin} accessible={false}>
+    <View testID="map-pin" style={styles.pin} accessible={false}>
       <View
         style={[
           styles.dot,

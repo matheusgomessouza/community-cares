@@ -14,8 +14,9 @@ import { useReducedMotion } from "react-native-reanimated";
 import { X } from "lucide-react-native";
 
 import { useI18n } from "@i18n/index";
-import { color, font, fontSize, neutral, radius, shadow, space } from "@theme/tokens";
-import { IconButton, iconColor, iconSize } from "./IconButton";
+import { font, fontSize, radius, shadow, space, type ColorPalette } from "@theme/tokens";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
+import { IconButton, iconSize } from "./IconButton";
 
 interface BottomSheetProps {
   title: string;
@@ -40,6 +41,8 @@ export function BottomSheet({
   onLayout,
   testID,
 }: BottomSheetProps) {
+  const { color } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -62,7 +65,7 @@ export function BottomSheet({
           {title}
         </Text>
         <IconButton accessibilityLabel={t("common.close")} onPress={onClose}>
-          <X size={iconSize} color={iconColor} />
+          <X size={iconSize} color={color.text.primary} />
         </IconButton>
       </View>
       <ScrollView bounces={false} contentContainerStyle={styles.body}>
@@ -97,7 +100,7 @@ export function BottomSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (color: ColorPalette) => StyleSheet.create({
   dock: {
     position: "absolute",
     left: 0,
@@ -116,7 +119,7 @@ const styles = StyleSheet.create({
     paddingTop: space[2],
     paddingHorizontal: space[5],
     gap: space[3],
-    ...shadow,
+    ...shadow(color),
   },
   handleRow: {
     height: 16,
@@ -127,7 +130,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: radius.full,
-    backgroundColor: neutral[300],
+    backgroundColor: color.border.subtle,
   },
   titleRow: {
     flexDirection: "row",
