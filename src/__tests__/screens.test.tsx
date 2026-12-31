@@ -2264,6 +2264,37 @@ describe("Route to a place", () => {
     expect(screen.getByRole("button", { name: "Draw route" })).toBeTruthy();
   });
 
+  it("clears the route when the language changes", async () => {
+    renderTheme.current = "light";
+    try {
+      mockRequestRoute.mockResolvedValue({ ok: true, route: TRANSIT_ROUTE });
+      const { rerender, authValue, usabilityValue } = await renderMap();
+      await act(async () => mockPositionListener.current?.({ coords: FIX }));
+      await act(async () => mockMapProps.current.onMarkerClick({ id: "1" }));
+      await fireEvent.press(screen.getByRole("radio", { name: "Transit" }));
+      expect(screen.getByText("Leaves at 16:47 · Google schedules")).toBeTruthy();
+
+      await rerender(
+        <PreferencesContext.Provider
+          value={{ language: "pt-BR", theme: "light", setLanguage: jest.fn(), setTheme: jest.fn() }}
+        >
+          <AuthenticationContext.Provider value={authValue}>
+            <UsabilityContext.Provider value={usabilityValue}>
+              <MapScreen />
+            </UsabilityContext.Provider>
+          </AuthenticationContext.Provider>
+        </PreferencesContext.Provider>
+      );
+
+      expect(screen.getByRole("header", { name: "Como chegar" })).toBeTruthy();
+      expect(screen.queryByText(/16:47/)).toBeNull();
+      expect(mockMapProps.current.polylines).toEqual([]);
+      expect(screen.getByRole("button", { name: "Traçar rota" })).toBeTruthy();
+    } finally {
+      renderTheme.current = "auto";
+    }
+  });
+
   it("opens the privacy policy from the notice", async () => {
     await openPlaceWithFix();
 

@@ -95,7 +95,7 @@ export default function MapScreen() {
   const { showFilter, setShowFilter, selectedFilters, setSelectedFilters } =
     useContext(UsabilityContext);
   const { profileData, setProfileInfo } = useContext(AuthenticationContext);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { images, selectedImages } = usePinImages();
@@ -477,8 +477,10 @@ export default function MapScreen() {
               </View>
             )}
           </View>
+          {/* Google writes the times and the stop names in the locale of the
+              request, so a new language starts the section again. */}
           <RouteSection
-            key={selected.id}
+            key={`${selected.id}:${locale}`}
             locationId={selected.id}
             origin={userLocation?.coords ?? null}
             onAllowLocation={allowLocation}
