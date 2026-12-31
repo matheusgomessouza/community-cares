@@ -1,12 +1,13 @@
+import type { LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { font, fontSize, radius, shadow, space, type ColorPalette } from "@theme/tokens";
-import { useThemedStyles } from "@theme/useTheme";
+import { useTheme, useThemedStyles } from "@theme/useTheme";
 
 const OPTION_SLOP = { top: space[1], bottom: space[1] };
 
 interface SegmentedControlProps<T extends string> {
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; Icon?: LucideIcon }[];
   value: T;
   onChange: (value: T) => void;
   // "tabs" switches the content below it. "choice" picks a setting, so screen
@@ -25,6 +26,7 @@ export function SegmentedControl<T extends string>({
   testID,
 }: SegmentedControlProps<T>) {
   const styles = useThemedStyles(makeStyles);
+  const { color } = useTheme();
   const choice = kind === "choice";
   return (
     <View
@@ -47,6 +49,12 @@ export function SegmentedControl<T extends string>({
             hitSlop={OPTION_SLOP}
             style={[styles.option, selected && styles.selected]}
           >
+            {option.Icon && (
+              <option.Icon
+                size={16}
+                color={selected ? color.text.primary : color.text.secondary}
+              />
+            )}
             <Text style={[styles.label, selected && styles.selectedLabel]}>{option.label}</Text>
           </Pressable>
         );
@@ -65,6 +73,8 @@ const makeStyles = (color: ColorPalette) => StyleSheet.create({
   },
   option: {
     flex: 1,
+    flexDirection: "row",
+    gap: space[1],
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: space[2],

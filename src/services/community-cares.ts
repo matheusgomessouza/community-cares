@@ -288,6 +288,32 @@ export async function postAssistantMessage(
   }
 }
 
+// The free server can sleep, and the first request waits while it starts.
+const ROUTE_TIMEOUT_MS = 60_000;
+
+// The log keeps only the status: the axios error holds the position.
+export async function postRoute(body: {
+  origin: { latitude: number; longitude: number };
+  locationId: number;
+  mode: string;
+  locale: AppLocale;
+}): Promise<{ status: number; data: unknown }> {
+  try {
+    const { status, data } = await withSession((headers) =>
+      communityCaresServerInstance.post<unknown>("/routes", body, {
+        headers,
+        timeout: ROUTE_TIMEOUT_MS,
+      })
+    );
+    return { status, data };
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      console.error(`Unable to draw the route /postRoute: ${error.response?.status ?? error.code}`);
+    }
+    throw error;
+  }
+}
+
 export interface RankingEntry {
   position: number;
   nickname: string;

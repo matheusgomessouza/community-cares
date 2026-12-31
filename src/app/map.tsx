@@ -3,7 +3,17 @@ import { router, useFocusEffect } from "expo-router";
 import { useImage } from "expo-image";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps } from "expo-maps";
-import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  AppState,
+  Linking,
+  PixelRatio,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { LocateFixed, MapPin as MapPinIcon, MapPinOff, Phone, SlidersHorizontal } from "lucide-react-native";
@@ -15,6 +25,9 @@ import * as Services from "@services/index";
 import { appEvents } from "@services/events";
 import { sessionEpoch } from "@services/session";
 import { setToastOffset } from "@services/toast-offset";
+import type { Route } from "@services/routes";
+import { fitRoute } from "@services/route-camera";
+import { RouteSection } from "@components/RouteSection";
 import { Avatar } from "@components/ui/Avatar";
 import { BottomSheet } from "@components/ui/BottomSheet";
 import { Button } from "@components/ui/Button";
@@ -82,7 +95,7 @@ export default function MapScreen() {
   const { showFilter, setShowFilter, selectedFilters, setSelectedFilters } =
     useContext(UsabilityContext);
   const { profileData, setProfileInfo } = useContext(AuthenticationContext);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { images, selectedImages } = usePinImages();
@@ -93,6 +106,8 @@ export default function MapScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draftFilters, setDraftFilters] = useState<string[]>(selectedFilters);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [route, setRoute] = useState<Route | null>(null);
+  const { width, height } = useWindowDimensions();
   const googleMapRef = useRef<ComponentRef<typeof GoogleMaps.View>>(null);
   const appleMapRef = useRef<ComponentRef<typeof AppleMaps.View>>(null);
   const hasCenteredOnUser = useRef(false);
@@ -286,6 +301,31 @@ export default function MapScreen() {
     tintColor: String(loc.id) === selectedId ? color.action.pressed : color.action.default,
   }));
 
+  // The route starts on the street, so the pin of the place can sit outside
+  // the line. The camera fits both, and the margins leave room for the pin,
+  // which stands above its point. The sheet grows when the route arrives, so
+  // the camera fits again when the sheet height changes.
+  const placeLatitude = selected ? parseFloat(selected.coords.latitude) : NaN;
+  const placeLongitude = selected ? parseFloat(selected.coords.longitude) : NaN;
+  useEffect(() => {
+    if (!route) return;
+    const points = Number.isFinite(placeLatitude + placeLongitude)
+      ? [...route.path, { latitude: placeLatitude, longitude: placeLongitude }]
+      : route.path;
+    const camera = fitRoute(points, {
+      width,
+      height,
+      top: insets.top + space[2] + TOP_BAR_HEIGHT + PIN_HEIGHT,
+      bottom: sheetHeight,
+      padding: space[10],
+    });
+    moveCamera(camera.latitude, camera.longitude, camera.zoom);
+  }, [route, sheetHeight, width, height, placeLatitude, placeLongitude]);
+
+  const routeLines = route
+    ? [{ id: "route", coordinates: route.path, color: color.action.default, width: routeWidth() }]
+    : [];
+
   function onMarkerClick(marker: { id?: string }) {
     if (marker.id) setSelectedId(marker.id);
   }
@@ -330,6 +370,7 @@ export default function MapScreen() {
           style={StyleSheet.absoluteFill}
           cameraPosition={INITIAL_CAMERA}
           markers={googleMarkers}
+          polylines={routeLines}
           properties={mapProperties}
           colorScheme={
             scheme === "dark" ? GoogleMaps.MapColorScheme.DARK : GoogleMaps.MapColorScheme.LIGHT
@@ -345,6 +386,7 @@ export default function MapScreen() {
           style={StyleSheet.absoluteFill}
           cameraPosition={INITIAL_CAMERA}
           markers={appleMarkers}
+          polylines={routeLines}
           properties={mapProperties}
           colorScheme={
             scheme === "dark" ? AppleMaps.MapColorScheme.DARK : AppleMaps.MapColorScheme.LIGHT
@@ -435,6 +477,15 @@ export default function MapScreen() {
               </View>
             )}
           </View>
+          {/* Google writes the times and the stop names in the locale of the
+              request, so a new language starts the section again. */}
+          <RouteSection
+            key={`${selected.id}:${locale}`}
+            locationId={selected.id}
+            origin={userLocation?.coords ?? null}
+            onAllowLocation={allowLocation}
+            onRouteChange={setRoute}
+          />
         </BottomSheet>
       )}
 
@@ -469,6 +520,17 @@ export default function MapScreen() {
   );
 }
 
+const TOP_BAR_HEIGHT = 56;
+// The selected pin image is 156 × 180 px, about 60 points high on a 3x screen.
+const PIN_HEIGHT = 60;
+const ROUTE_WIDTH = 6;
+
+// expo-maps passes the width to the Google map in pixels and to the Apple map
+// in points, so the Android line needs the pixel ratio to stay 6 points wide.
+function routeWidth() {
+  return Platform.OS === "android" ? PixelRatio.getPixelSizeForLayoutSize(ROUTE_WIDTH) : ROUTE_WIDTH;
+}
+
 const makeStyles = (color: ColorPalette) => StyleSheet.create({
   container: {
     flex: 1,
@@ -501,7 +563,7 @@ const makeStyles = (color: ColorPalette) => StyleSheet.create({
     gap: space[3],
   },
   topBar: {
-    minHeight: 56,
+    minHeight: TOP_BAR_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
