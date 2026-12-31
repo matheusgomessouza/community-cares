@@ -35,6 +35,7 @@ All colors come from `src/theme/tokens.ts`. A screen never uses a hex value.
 | `surface.sunken` | `#F2EDE8` | Support blocks, disabled fill |
 | `surface.brandTint` | `#FFF7F0` | Sign-in background, avatar, type badge |
 | `surface.inverse` | `#1A1512` | Dark band |
+| `surface.selected` | `#FFFFFF` | Selected option of a segmented control |
 | `border.default` | `#E4DCD4` | Card borders, dividers |
 | `border.strong` | `#8C7F73` | Secondary button and input borders (3.89:1) |
 | `border.focus` | `#C2410C` | Focus ring |
@@ -59,6 +60,40 @@ are removed: they fail contrast or do not belong to the system.
 
 Overlays: dialog scrim `#1C191799`, sheet scrim `#1C191766`, status bar scrim
 on the map `#FFFFFFCC`, launch screen tile `#FFFFFF24` (`overlay.launchTile`).
+
+### Dark theme
+
+The dark palette is `darkColor` in the token file. It keeps every token name,
+so a screen asks for the token and the theme picks the value. The product
+owner approved these values on 2026-12-31. Raised surfaces are lighter than
+the canvas: the dark theme shows depth with light, not with shadow. The
+action color moves to `brand.400`, and the label on it turns dark. The pins
+stay the same in both themes.
+
+| Token | Dark value | Contrast |
+|---|---|---|
+| `surface.canvas` | `#1A1512` | — |
+| `surface.raised` | `#262019` | — |
+| `surface.sunken` | `#2E2620` | — |
+| `surface.brandTint`, `action.subtle` | `#3A2414` | `text.primary` 12.52:1 |
+| `surface.selected`, `surface.inverse` | `#4A3F36` | `text.primary` 8.78:1, `brand.300` 6.01:1 |
+| `border.default` | `#3D342C` | — |
+| `border.strong` | `#8C7F73` | 4.14:1 on `surface.raised` |
+| `border.focus` | `#F79C4B` | — |
+| `text.primary`, `text.onInverse` | `#F2EDE8` | 15.57:1 on `surface.canvas` |
+| `text.secondary` | `#AD9F92` | 6.26:1 on `surface.raised`, 5.76:1 on `surface.sunken` |
+| `text.disabled` | `#756A5E` | Disabled labels only |
+| `action.default` | `#F79C4B` | 8.46:1 on `surface.canvas` |
+| `action.hover` / `action.pressed` | `#FBB97F` / `#FDD5B0` | — |
+| `text.onAction` | `#1A1512` | 8.46:1 on `action.default` |
+| `status.success` | `#4ADE80` / subtle `#12261A` / on-subtle `#86EFAC` | 9.14:1 |
+| `status.warning` | `#FBBF24` / subtle `#2B2110` / on-subtle `#FCD34D` | 9.47:1 |
+| `status.danger` | `#F87171` / subtle `#2E1515` / on-subtle `#FCA5A5` | 6.15:1 |
+| `status.info` | `#60A5FA` / subtle `#14203A` / on-subtle `#93C5FD` | 6.37:1 |
+
+Dark overlays: dialog scrim `#00000099`, sheet scrim `#00000080`, status bar
+scrim `#1A1512CC`, shadow `#000000`. `src/__tests__/tokens.test.ts` checks
+every text pair in both palettes.
 
 ## Typography
 
@@ -201,7 +236,7 @@ The app opens in 3 steps:
 | Achievement toast | `surface.inverse`, radius `lg`, padding 12, gap 12, shadow. Icon circle 40 `action.default` with a white `trophy` 20. Title "Achievement unlocked" 12/700 `brand.300`, body "{name}: {what you did}" 14 `text.onInverse`, then "+10 points" 12 `text.onInverse`. A private achievement shows the body "New private achievement. See your profile." and no points line: the toast never names an aid achievement or its action. Width fits the text, at most 70% of the screen width. |
 | Text link | Label 14/700 `action.default`, underlined, 44 px touch target. Used for "See all" and "Try again" on the profile. |
 | Legal line | Caption 12 `text.secondary`, centered, under the provider button. The 2 document names are inline links: 12/700 `action.default`, underlined. An inline link inside a sentence is exempt from the 44 px target (WCAG 2.5.8). |
-| Segmented control | 2 options in a row, height 44, radius `full`, track `surface.sunken`, padding 4. Selected option: `surface.raised` fill, label 14/600 `text.primary`, soft shadow. Other option: label 14/600 `text.secondary`. Each option exposes `accessibilityState={{ selected }}`. The padding leaves each option 36 px high, so a hit slop of 4 at the top and the bottom gives each option the full 44 px touch target of the track. |
+| Segmented control | 2 or 3 options in a row, height 44, radius `full`, track `surface.sunken`, padding 4. Selected option: `surface.selected` fill, label 14/600 `text.primary`, soft shadow. Other option: label 14/600 `text.secondary`. The `tabs` kind switches the content below it, and each option exposes `accessibilityState={{ selected }}`. The `choice` kind picks a setting: the track is a `radiogroup` with a label, and each option is a `radio` with `accessibilityState={{ checked }}`. The padding leaves each option 36 px high, so a hit slop of 4 at the top and the bottom gives each option the full 44 px touch target of the track. |
 | Ranking row | Height 56 minimum, divider `border.default` under each row. Position circle 32: positions 1 to 3 use `surface.brandTint` with the number 14/700 in `action.default`; the others use `surface.sunken` with `text.secondary`. Nickname 16/600 `text.primary` (1 line, ellipsis), points 14 `text.secondary` at the right ("35 points"). The row of the person has a `surface.brandTint` fill and adds the badge "You": fill `action.subtle`, label 12/600 `action.pressed`, radius `full`. The badge does not use the brand tint, because the row already uses it. The row reads as one element: "{position}º, {nickname}, {points} points". |
 | Text input | Height 48, radius `md`, border 1 `border.strong` (focus 2 `border.focus`, error 2 `status.danger.default`), text 16 `text.primary`, label 14/600 above, helper 12 `text.secondary` below. An error replaces the helper with an icon `circle-alert` 14 and text 12 `status.danger.onSubtle`; the error is announced to the screen reader. |
 
@@ -222,6 +257,7 @@ The app opens in 3 steps:
 | Profile | Mobile · Perfil | Header with back and help, avatar with initials, achievements section, sign-out button (secondary), "Delete account" (ghost). The GitHub bio shows on 1 line, with an ellipsis at the end when it is longer. The sign-out button and "Delete account" sit at the bottom of the screen, above the safe area. If the content is taller than the screen, they follow the content. While the app waits for the server to end the session (at most 10 s), the sign-out button reads "Signing out…" in its loading state and "Delete account" is disabled. ADR-002 removed the sample recent activity and the sample impact card. |
 | Profile — achievements | Mobile · Perfil | The section reads `GET /me/achievements`. The header shows "{unlocked} of {total}". The scroller shows the unlocked achievements, newest first; the "See all" link, aligned to the right, opens the Achievements screen. No unlock: the text "No achievements yet. Use the map to unlock the first one." Loading: a skeleton of 3 achievement cards (56 circle, bars 72 × 12 and 56 × 10) and a 56 × 12 bar in a 44 px row on the right, in place of "See all". Failure: "Could not load achievements" and "Try again". |
 | Profile — ranking | Not in the `.pen` yet (this file defines it) | A section under the achievements, title "Ranking" with the `medal` icon. 1 line of status 14 `text.secondary`: "You are not in the ranking", or "You are in the ranking as {nickname} · {points} points in {month}" with the points of the current month. When the ranking is on, the ghost button "Leave the ranking" follows the status and opens the leave dialog: the consent text promises that the person can turn the ranking off in the profile. The "See ranking" text link, aligned to the right, opens the Ranking screen. The section reads the same `GET /me/ranking` as the Ranking screen. Loading: a skeleton of 1 status bar (80 % × 12 in a 21 px line) and an 88 × 12 bar in a 44 px row on the right, in place of "See ranking". |
+| Profile — preferences | Not in the `.pen` yet (this file defines it) | A section under the ranking, title "Preferences" with the `settings` icon. A card (`surface.raised`, border `border.default`, radius `lg`, padding 16, gap 20) holds 2 groups. Each group has a label 14/600, a `choice` segmented control and a hint 12 `text.secondary`. Language: "Automatic", "Português", "English". The 2 language names stay in their own language in both catalogs. Theme: "Automatic", "Light", "Dark". "Automatic" follows the phone and is the default. A choice applies at once and stays on the phone, also after sign-out. |
 | Profile — legal links | Not in the `.pen` yet (this file defines it) | Above the account actions: the text links "Privacy Policy" and "Terms of Use" in a row that wraps, gap 16. They open the website pages like the sign-in legal line. |
 | Ranking | Not in the `.pen` yet (this file defines it) | Header with back, title "Ranking". At the top, the participation card (see below). Then a segmented control "This month" / "Last month", the month name 14/700 ("December 2026") and the list of the chosen month: the top 10 as ranking rows. If the person is in the ranking but outside the top 10, a gap of 12 and their own row follow the list. If the person is in the ranking with no points that month, the text "You have no points this month yet." 14 `text.secondary` follows the list. Under the list: "Only public achievements count. Points restart each month." 12 `text.secondary`. |
 | Ranking — participation card | Same | Card. Off: title "Join the monthly ranking" 16/700, the text "Your nickname, your points and your position are visible to all people who sign in to the app." 14 `text.secondary`, and the primary button "Join" (full width). On: "You are in the ranking as {nickname}" 16/700, then 2 ghost buttons in a row: "Change nickname" and "Leave the ranking". Account younger than 30 days (`eligibleOn` after today): the button is disabled and the text "The ranking needs a GitHub account that is 30 days old. You can join from {date}." replaces the sentence. |
@@ -244,7 +280,9 @@ The app opens in 3 steps:
   3:1. Use only the approved pairs above.
 - Touch targets at least 44 × 44.
 - Every control has `accessibilityRole` and `accessibilityLabel`; selected
-  chips expose `accessibilityState={{ selected: true }}`.
+  chips expose `accessibilityState={{ selected: true }}`. A control that picks
+  a setting is a radio group, and its options expose
+  `accessibilityState={{ checked }}`.
 - Dialogs and sheets move focus inside when they open and return it when they
   close. Screen-reader users can close them.
 - Status is never shown by color alone: every status has text or an icon.

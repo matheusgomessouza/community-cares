@@ -1,4 +1,4 @@
-import { brand, color } from "@theme/tokens";
+import { brand, color, darkColor, type ColorPalette } from "@theme/tokens";
 
 function luminance(hex: string) {
   const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -11,8 +11,9 @@ function contrast(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-// Every text pair the screens use must pass WCAG 2.2 AA for normal text.
-const TEXT_PAIRS: Array<[string, string, string]> = [
+// Every text pair the screens use must pass WCAG 2.2 AA for normal text, in
+// both themes.
+const textPairs = (color: ColorPalette): Array<[string, string, string]> => [
   ["primary on canvas", color.text.primary, color.surface.canvas],
   ["secondary on canvas", color.text.secondary, color.surface.canvas],
   ["secondary on raised", color.text.secondary, color.surface.raised],
@@ -29,10 +30,17 @@ const TEXT_PAIRS: Array<[string, string, string]> = [
   ["on-action on pressed danger button", color.text.onAction, color.status.danger.onSubtle],
   ["toast title on inverse", brand[300], color.surface.inverse],
   ["toast text on inverse", color.text.onInverse, color.surface.inverse],
+  ["selected option on selected", color.text.primary, color.surface.selected],
+  ["option on track", color.text.secondary, color.surface.sunken],
 ];
 
-describe("color tokens", () => {
-  it.each(TEXT_PAIRS)("%s reaches 4.5:1", (_name, foreground, background) => {
+const THEMES: Array<[string, ColorPalette]> = [
+  ["light", color],
+  ["dark", darkColor],
+];
+
+describe.each(THEMES)("%s color tokens", (_theme, color) => {
+  it.each(textPairs(color))("%s reaches 4.5:1", (_name, foreground, background) => {
     expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
   });
 
