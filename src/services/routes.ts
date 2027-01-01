@@ -45,6 +45,18 @@ export type RouteResult = { ok: true; route: Route } | { ok: false; reason: Rout
 
 const UNAVAILABLE: RouteResult = { ok: false, reason: "unavailable" };
 
+// The server sends a line of up to 100 000 characters and up to 5 legs of
+// 1000 steps (compute-route.ts). A larger answer is wrong, and the app refuses
+// it before it decodes the line or lists the steps.
+export const MAX_POLYLINE_LENGTH = 100_000;
+export const MAX_ROUTE_STEPS = 5_000;
+
+// The decoder accepts deltas of about 5000 degrees, so a wrong line can place
+// a point outside the map.
+function isOnEarth(point: LatLng): boolean {
+  return Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
+}
+
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
@@ -82,9 +94,12 @@ export function parseRoute(data: unknown, mode: RouteMode): Route | null {
     return null;
   }
   if (typeof body.polyline !== "string" || !Array.isArray(body.steps)) return null;
+  if (body.polyline.length > MAX_POLYLINE_LENGTH || body.steps.length > MAX_ROUTE_STEPS) {
+    return null;
+  }
   const path = decodePolyline(body.polyline);
   // A line needs 2 points; a shorter path draws nothing on the map.
-  if (path.length < 2) return null;
+  if (path.length < 2 || !path.every(isOnEarth)) return null;
   const steps = body.steps.map(parseStep);
   if (steps.some((step) => step === null)) return null;
   return {

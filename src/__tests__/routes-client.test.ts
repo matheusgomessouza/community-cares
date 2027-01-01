@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 
 import { decodePolyline } from "@services/polyline";
 import { fitRoute, type MapViewport } from "@services/route-camera";
-import { parseRoute, requestRoute } from "@services/routes";
+import { MAX_POLYLINE_LENGTH, MAX_ROUTE_STEPS, parseRoute, requestRoute } from "@services/routes";
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from "@services/session";
 
 const mockPost = jest.fn();
@@ -40,6 +40,11 @@ const WALK = {
   steps: [],
 };
 const UNAVAILABLE = { ok: false, reason: "unavailable" };
+// "??" is a point with no move, so the line keeps the first point of the example.
+const lineOfLength = (length: number) =>
+  "_p~iF~ps|U" + "??".repeat(Math.floor((length - 10) / 2)) + "?".repeat((length - 10) % 2);
+const walkSteps = (count: number) =>
+  Array.from({ length: count }, () => ({ kind: "walk", durationSeconds: 1, distanceMeters: 1 }));
 
 function axiosError(status: number, data?: unknown) {
   return Object.assign(new Error(`Request failed with status code ${status}`), {
@@ -130,11 +135,35 @@ describe("parseRoute", () => {
     ]);
   });
 
+  it("accepts the corners of the map, the longest line and the most steps", () => {
+    // (38.5, -120.2) → (90, 180) → (-90, -180)
+    const corners = parseRoute({ ...WALK, polyline: "_p~iF~ps|U_riyH_yggx@~fsia@~ngtcA" }, "walk");
+    const longest = parseRoute({ ...WALK, polyline: lineOfLength(MAX_POLYLINE_LENGTH) }, "walk");
+    const most = parseRoute(
+      { ...WALK, mode: "transit", steps: walkSteps(MAX_ROUTE_STEPS) },
+      "transit"
+    );
+
+    expect(corners?.path).toEqual([
+      { latitude: 38.5, longitude: -120.2 },
+      { latitude: 90, longitude: 180 },
+      { latitude: -90, longitude: -180 },
+    ]);
+    expect(longest?.path).toHaveLength((MAX_POLYLINE_LENGTH - 10) / 2 + 1);
+    expect(most?.steps).toHaveLength(MAX_ROUTE_STEPS);
+  });
+
   it.each([
     ["another mode", { ...WALK, mode: "drive" }],
     ["a negative duration", { ...WALK, durationSeconds: -1 }],
     ["a fractional distance", { ...WALK, distanceMeters: 9.5 }],
     ["a line of 1 point", { ...WALK, polyline: "_p~iF~ps|U" }],
+    ["a line above the length limit", { ...WALK, polyline: lineOfLength(MAX_POLYLINE_LENGTH + 1) }],
+    ["a point above latitude 90", { ...WALK, polyline: "_p~iF~ps|UariyH?" }],
+    ["a point below latitude -90", { ...WALK, polyline: "_p~iF~ps|U`thoW?" }],
+    ["a point above longitude 180", { ...WALK, polyline: "_p~iF~ps|U?ayggx@" }],
+    ["a point below longitude -180", { ...WALK, polyline: "_p~iF~ps|U?`u~kJ" }],
+    ["more steps than the limit", { ...WALK, steps: walkSteps(MAX_ROUTE_STEPS + 1) }],
     ["no steps list", { ...WALK, steps: undefined }],
     ["an unknown step", { ...WALK, steps: [{ kind: "fly", durationSeconds: 1 }] }],
     ["a walk step with no distance", { ...WALK, steps: [{ kind: "walk", durationSeconds: 1 }] }],
