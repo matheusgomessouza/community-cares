@@ -3,7 +3,6 @@ import path from "path";
 
 const VALID = {
   EXPO_PUBLIC_CLIENT_ID: "client-id",
-  EXPO_PUBLIC_GOOGLE_API_KEY: "maps-key",
   EXPO_PUBLIC_API: "https://api.example.com",
 };
 
@@ -31,7 +30,7 @@ function loadEnv(values: Record<string, string | undefined>, { dev = true } = {}
 }
 
 describe("env", () => {
-  it("parses the 3 public values", () => {
+  it("parses the 2 required public values", () => {
     expect(loadEnv(VALID)).toEqual(VALID);
   });
 
@@ -68,6 +67,13 @@ describe("env", () => {
     expect(loadEnv({ ...VALID, EXPO_PUBLIC_ASSISTANT_ENABLED: flag }).EXPO_PUBLIC_ASSISTANT_ENABLED).toBe(flag);
   });
 
+  // The native map reads its key from app.json, so the JS does not need one.
+  it("starts without a Google Maps key and does not keep one", () => {
+    const loaded = loadEnv({ ...VALID, EXPO_PUBLIC_GOOGLE_API_KEY: "maps-key" });
+    expect(loaded).toEqual(VALID);
+    expect(() => loadEnv({ ...VALID, EXPO_PUBLIC_GOOGLE_API_KEY: undefined })).not.toThrow();
+  });
+
   it("starts without the assistant flag", () => {
     expect(
       loadEnv({ ...VALID, EXPO_PUBLIC_ASSISTANT_ENABLED: undefined }).EXPO_PUBLIC_ASSISTANT_ENABLED
@@ -95,14 +101,19 @@ describe("env in a release bundle", () => {
     }
   }
 
-  it("writes the 4 public values into the bundle", () => {
+  it("writes the 3 public values into the bundle", () => {
     const values = {
       EXPO_PUBLIC_CLIENT_ID: "release-client-7731",
-      EXPO_PUBLIC_GOOGLE_API_KEY: "release-maps-7731",
       EXPO_PUBLIC_API: "https://release-7731.example.com",
       EXPO_PUBLIC_ASSISTANT_ENABLED: "release-flag-7731",
     };
     const code = releaseCode(values);
     for (const value of Object.values(values)) expect(code).toContain(value);
+  });
+
+  it("does not write a Google Maps key into the bundle", () => {
+    const code = releaseCode({ EXPO_PUBLIC_GOOGLE_API_KEY: "release-maps-7731" });
+    expect(code).not.toContain("EXPO_PUBLIC_GOOGLE_API_KEY");
+    expect(code).not.toContain("release-maps-7731");
   });
 });

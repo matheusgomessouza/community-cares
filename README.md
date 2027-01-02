@@ -151,13 +151,13 @@ setx PATH "%PATH%;%JAVA_HOME%\bin"
 4. **Configure variáveis de ambiente / Configure environment variables**
 
 ```bash
-# Copie o exemplo e preencha os 3 valores
-# Copy the example and fill in the 3 values
+# Copie o exemplo e preencha os 2 valores obrigatórios
+# Copy the example and fill in the 2 required values
 cp .env.example .env
 ```
 
-O Git ignora o `.env`. Todo valor `EXPO_PUBLIC_` entra no app instalado, então não coloque um segredo de servidor nele. Num build de release, o `EXPO_PUBLIC_API` precisa de um endereço `https`.
-Git ignores `.env`. Every `EXPO_PUBLIC_` value goes into the installed app, so do not put a server secret in it. In a release build, `EXPO_PUBLIC_API` needs an `https` address.
+O Git ignora o `.env`. Todo valor `EXPO_PUBLIC_` entra no app instalado, então não coloque um segredo de servidor nele. Num build de release, o `EXPO_PUBLIC_API` precisa de um endereço `https`. O mapa nativo lê a chave do Google Maps do `app.json`, não do `.env`.
+Git ignores `.env`. Every `EXPO_PUBLIC_` value goes into the installed app, so do not put a server secret in it. In a release build, `EXPO_PUBLIC_API` needs an `https` address. The native map reads its Google Maps key from `app.json`, not from `.env`.
 
 ### Executando o Projeto / Running the Project
 
